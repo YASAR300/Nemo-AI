@@ -4,35 +4,67 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { Sora_600SemiBold, Sora_700Bold } from '@expo-google-fonts/sora';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Sora_500Medium, Sora_600SemiBold, Sora_700Bold } from '@expo-google-fonts/sora';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { SplashScreen, Stack } from 'expo-router';
+import * as Linking from 'expo-linking';
+import { SplashScreen, Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Toaster } from 'sonner-native';
-import { getTheme } from '@/theme/tokens';
+import { queryClient, setupQueryManagers } from '@/api';
+import { GlobalErrorBoundary } from '@/components/feedback/GlobalErrorBoundary';
+import { OfflineBanner } from '@/components/feedback/OfflineBanner';
+import { NemoGlobalOverlay } from '@/components/nemo';
+import { Toaster, showToast } from '@/components/ui';
+import { useAuthStore } from '@/store/authStore';
+import { ThemeProvider, useTheme } from '@/theme';
+import { parseOAuthCallbackUrl } from '@/utils/oauthCallback';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      staleTime: 30 * 1000,
-    },
-  },
-});
+function RouteGuard({ children }) {
+  const router = useRouter();
+  const segments = useSegments();
+  const status = useAuthStore((s) => s.status);
+  const isBootstrapped = useAuthStore((s) => s.isBootstrapped);
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const theme = getTheme(colorScheme);
+  useEffect(() => {
+    if (!isBootstrapped || status === 'loading') return;
+
+    const rootSegment = segments[0];
+    if (rootSegment === 'dev') return;
+
+    const inAuth = rootSegment === '(auth)';
+    const inOnboarding = rootSegment === '(onboarding)';
+    const inTabs = rootSegment === '(tabs)';
+
+    if (status === 'signedOut' && !inAuth) {
+      router.replace('/(auth)/login');
+    } else if (status === 'onboarding' && !inOnboarding) {
+      router.replace('/(onboarding)');
+    } else if (status === 'signedIn' && !inTabs) {
+      router.replace('/(tabs)');
+    }
+  }, [isBootstrapped, status, segments, router]);
+
+  return children;
+}
+
+function AppShell() {
+  const { colors } = useTheme();
+  const bootstrap = useAuthStore((s) => s.bootstrap);
+  const completeSupabaseGoogleAuth = useAuthStore((s) => s.completeSupabaseGoogleAuth);
+  const completeOAuthTokens = useAuthStore((s) => s.completeOAuthTokens);
+  const isBootstrapped = useAuthStore((s) => s.isBootstrapped);
+  const lastHandledUrlRef = useRef(null);
 
   const [fontsLoaded, fontError] = useFonts({
+    Sora_500Medium,
     Sora_600SemiBold,
     Sora_700Bold,
     PlusJakartaSans_400Regular,
@@ -42,33 +74,97 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    bootstrap();
+    const teardownManagers = setupQueryManagers();
+
+    const handleDeepLink = (url) => {
+      if (!url || lastHandledUrlRef.current === url) return;
+      if (!url.includes('auth/google')) return;
+      const parsed = parseOAuthCallbackUrl(url);
+      if (!parsed) return;
+
+      if (parsed.error_description || parsed.error) {
+        lastHandledUrlRef.current = url;
+        showToast.error('Google Sign-In failed', parsed.error_description || parsed.error);
+        return;
+      }
+
+      if (parsed.access_token) {
+        lastHandledUrlRef.current = url;
+        completeSupabaseGoogleAuth({ supabaseAccessToken: parsed.access_token })
+          .then(() => showToast.success('Signed in with Google!'))
+          .catch((err) =>
+            showToast.error('Google Sign-In failed', err?.message || 'Verification failed.')
+          );
+        return;
+      }
+
+      if (parsed.accessToken && parsed.refreshToken) {
+        lastHandledUrlRef.current = url;
+        completeOAuthTokens({
+          accessToken: parsed.accessToken,
+          refreshToken: parsed.refreshToken,
+        })
+          .then(() => showToast.success('Signed in with Google!'))
+          .catch(() => showToast.error('Google Sign-In failed', 'Please try again.'));
+      }
+    };
+
+    Linking.getInitialURL().then(handleDeepLink).catch(() => {});
+    const linkSub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url));
+
+    return () => {
+      linkSub.remove();
+      teardownManagers();
+    };
+  }, [bootstrap, completeSupabaseGoogleAuth, completeOAuthTokens]);
+
+  const appReady = (fontsLoaded || Boolean(fontError)) && isBootstrapped;
+
+  useEffect(() => {
+    if (appReady) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [fontsLoaded, fontError]);
+  }, [appReady]);
 
-  if (!fontsLoaded && !fontError) {
+  if (!appReady) {
     return null;
   }
 
   return (
-    <GestureHandlerRootView style={[styles.root, { backgroundColor: theme.bg }]}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: colors.background }]}>
       <SafeAreaProvider>
         <KeyboardProvider>
-          <QueryClientProvider client={queryClient}>
-            <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: theme.bg },
-                animation: 'fade_from_bottom',
-              }}
-            />
-            <Toaster />
-          </QueryClientProvider>
+          <BottomSheetModalProvider>
+            <QueryClientProvider client={queryClient}>
+              <StatusBar style="dark" />
+              <RouteGuard>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.background },
+                    animation: 'fade_from_bottom',
+                  }}
+                />
+              </RouteGuard>
+              <OfflineBanner />
+              <NemoGlobalOverlay />
+              <Toaster />
+            </QueryClientProvider>
+          </BottomSheetModalProvider>
         </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <GlobalErrorBoundary>
+      <ThemeProvider>
+        <AppShell />
+      </ThemeProvider>
+    </GlobalErrorBoundary>
   );
 }
 

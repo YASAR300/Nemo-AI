@@ -10,7 +10,8 @@
     "start": "node src/server.js",
     "migrate:up": "node --env-file-if-exists=.env ./node_modules/node-pg-migrate/bin/node-pg-migrate.js up -m src/migrations",
     "migrate:down": "node --env-file-if-exists=.env ./node_modules/node-pg-migrate/bin/node-pg-migrate.js down -m src/migrations",
-    "migrate:create": "node --env-file-if-exists=.env ./node_modules/node-pg-migrate/bin/node-pg-migrate.js create -m src/migrations"
+    "migrate:create": "node --env-file-if-exists=.env ./node_modules/node-pg-migrate/bin/node-pg-migrate.js create -m src/migrations",
+    "seed:demo": "node src/db/seedDemo.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

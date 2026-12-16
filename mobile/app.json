@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "Nemo",
+    "name": "Nemo AI",
     "slug": "nemo",
     "scheme": "nemo",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.nemo.app"
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.nemo.app",
       "adaptiveIcon": {
-        "backgroundColor": "#CCFBF1",
+        "backgroundColor": "#E8F7EF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -33,6 +33,17 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "4ab411e6-76f8-478f-b50d-6b5a5a0e5ef1"
+      }
+    },
+    "owner": "yasar300"
   }
 }

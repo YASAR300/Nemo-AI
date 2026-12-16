@@ -1,0 +1,558 @@
+import { query, withTransaction } from '../db/pool.js';
+import { AppError } from '../utils/errors.js';
+import { roundMoney, toMonthlyAmount } from '../utils/money.js';
+import { formatProfile, formatUser } from './authService.js';
+
+function formatIncomeSource(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    type: row.type,
+    amount: Number(row.amount),
+    frequency: row.frequency,
+    monthlyEquivalent: toMonthlyAmount(row.amount, row.frequency),
+    isPrimary: row.is_primary,
+    nextPayDate: row.next_pay_date,
+    source: row.source,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function formatRecurringItem(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    categoryId: row.category_id,
+    categorySlug: row.category_slug || null,
+    categoryName: row.category_name || null,
+    name: row.name,
+    kind: row.kind,
+    amount: Number(row.amount),
+    frequency: row.frequency,
+    monthlyEquivalent: toMonthlyAmount(row.amount, row.frequency),
+    nextDueDate: row.next_due_date,
+    source: row.source,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function formatDebt(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    balance: Number(row.balance),
+    monthlyPayment: Number(row.monthly_payment),
+    interestRate: row.interest_rate !== null ? Number(row.interest_rate) : null,
+    dueDay: row.due_day,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function getProfile(userId) {
+  const userRes = await query(
+    'SELECT id, email, full_name, created_at FROM users WHERE id = $1 LIMIT 1',
+    [userId]
+  );
+  const profileRes = await query('SELECT * FROM profiles WHERE user_id = $1 LIMIT 1', [userId]);
+
+  if (!userRes.rows[0] || !profileRes.rows[0]) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Profile not found' });
+  }
+
+  return {
+    user: formatUser(userRes.rows[0]),
+    profile: formatProfile(profileRes.rows[0]),
+  };
+}
+
+export async function updateProfile(userId, payload) {
+  return withTransaction(async (client) => {
+    if (payload.name !== undefined) {
+      await client.query(
+        'UPDATE users SET full_name = $1, updated_at = now() WHERE id = $2',
+        [payload.name, userId]
+      );
+    }
+
+    const fieldMap = {
+      ageRange: 'age_range',
+      employmentStatus: 'employment_status',
+      occupation: 'occupation',
+      currency: 'currency',
+      monthStartDay: 'month_start_day',
+      challenges: 'challenges',
+      goalsSelected: 'goals_selected',
+      currentSavings: 'current_savings',
+      analyticsOptIn: 'analytics_opt_in',
+      aiMemoryOptIn: 'ai_memory_opt_in',
+      hideBalancesOnHome: 'hide_balances_on_home',
+    };
+
+    const setClauses = [];
+    const values = [];
+
+    for (const [key, column] of Object.entries(fieldMap)) {
+      if (payload[key] !== undefined) {
+        values.push(payload[key]);
+        setClauses.push(`${column} = $${values.length}`);
+      }
+    }
+
+    if (setClauses.length > 0) {
+      values.push(userId);
+      await client.query(
+        `UPDATE profiles SET ${setClauses.join(', ')}, updated_at = now() WHERE user_id = $${values.length}`,
+        values
+      );
+    }
+
+    const userRes = await client.query(
+      'SELECT id, email, full_name, created_at FROM users WHERE id = $1 LIMIT 1',
+      [userId]
+    );
+    const profileRes = await client.query('SELECT * FROM profiles WHERE user_id = $1 LIMIT 1', [
+      userId,
+    ]);
+
+    return {
+      user: formatUser(userRes.rows[0]),
+      profile: formatProfile(profileRes.rows[0]),
+    };
+  });
+}
+
+export async function getFinancialProfile(userId) {
+  const [userRes, profileRes, incomeRes, recurringRes, debtRes] = await Promise.all([
+    query('SELECT id, email, full_name, created_at FROM users WHERE id = $1 LIMIT 1', [userId]),
+    query('SELECT * FROM profiles WHERE user_id = $1 LIMIT 1', [userId]),
+    query(
+      'SELECT * FROM income_sources WHERE user_id = $1 AND is_active = true ORDER BY is_primary DESC, created_at ASC',
+      [userId]
+    ),
+    query(
+      `SELECT ri.*, c.slug AS category_slug, c.name AS category_name
+       FROM recurring_items ri
+       LEFT JOIN categories c ON c.id = ri.category_id
+       WHERE ri.user_id = $1 AND ri.is_active = true
+       ORDER BY ri.created_at ASC`,
+      [userId]
+    ),
+    query('SELECT * FROM debts WHERE user_id = $1 ORDER BY created_at ASC', [userId]),
+  ]);
+
+  const user = userRes.rows[0];
+  const profile = profileRes.rows[0];
+  if (!user || !profile) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Profile not found' });
+  }
+
+  const incomeSources = incomeRes.rows.map(formatIncomeSource);
+  const recurringItems = recurringRes.rows.map(formatRecurringItem);
+  const debts = debtRes.rows.map(formatDebt);
+
+  const monthlyIncomeAmount = roundMoney(
+    incomeSources.reduce((sum, item) => sum + item.monthlyEquivalent, 0)
+  );
+  const incomeHasActual =
+    incomeSources.length > 0 && incomeSources.every((item) => item.source !== 'onboarding_estimate');
+
+  const monthlyRecurringAmount = roundMoney(
+    recurringItems.reduce((sum, item) => sum + item.monthlyEquivalent, 0)
+  );
+  const recurringHasActual =
+    recurringItems.length > 0 &&
+    recurringItems.every((item) => item.source !== 'onboarding_estimate');
+
+  const monthlyDebtAmount = roundMoney(
+    debts.reduce((sum, item) => sum + Number(item.monthlyPayment || 0), 0)
+  );
+
+  const leftoverAmount = roundMoney(
+    monthlyIncomeAmount - monthlyRecurringAmount - monthlyDebtAmount
+  );
+
+  return {
+    personal: {
+      name: user.full_name,
+      email: user.email,
+      ageRange: profile.age_range,
+      employmentStatus: profile.employment_status,
+      occupation: profile.occupation,
+      currency: profile.currency,
+      monthStartDay: profile.month_start_day,
+      onboardingStatus: profile.onboarding_status,
+      onboardingStep: profile.onboarding_step,
+      onboardingMode: profile.onboarding_mode,
+      privacy: {
+        analyticsOptIn: profile.analytics_opt_in,
+        aiMemoryOptIn: profile.ai_memory_opt_in,
+        hideBalancesOnHome: profile.hide_balances_on_home,
+      },
+    },
+    incomeSources,
+    recurringItems,
+    debts,
+    savings: {
+      currentSavings: Number(profile.current_savings ?? 0),
+      currency: profile.currency,
+    },
+    goalsSelected: profile.goals_selected || [],
+    challenges: profile.challenges || [],
+    computed: {
+      monthlyIncome: {
+        amount: monthlyIncomeAmount,
+        source: incomeHasActual ? 'actual' : 'estimate',
+      },
+      monthlyCommittedExpenses: {
+        amount: monthlyRecurringAmount,
+        source: recurringHasActual ? 'actual' : 'estimate',
+      },
+      monthlyDebtRepayments: {
+        amount: monthlyDebtAmount,
+        source: debts.length > 0 ? 'actual' : 'estimate',
+      },
+      leftoverEstimate: {
+        amount: leftoverAmount,
+        source: 'estimate',
+      },
+    },
+  };
+}
+
+// Income Sources CRUD
+export async function listIncomeSources(userId, { limit, offset }) {
+  const [rowsRes, countRes] = await Promise.all([
+    query(
+      'SELECT * FROM income_sources WHERE user_id = $1 ORDER BY is_primary DESC, created_at DESC LIMIT $2 OFFSET $3',
+      [userId, limit, offset]
+    ),
+    query('SELECT COUNT(*)::int AS total FROM income_sources WHERE user_id = $1', [userId]),
+  ]);
+
+  return {
+    items: rowsRes.rows.map(formatIncomeSource),
+    total: countRes.rows[0]?.total ?? 0,
+  };
+}
+
+export async function createIncomeSource(userId, payload) {
+  return withTransaction(async (client) => {
+    if (payload.isPrimary) {
+      await client.query('UPDATE income_sources SET is_primary = false WHERE user_id = $1', [
+        userId,
+      ]);
+    }
+    const res = await client.query(
+      `INSERT INTO income_sources (user_id, name, type, amount, frequency, is_primary, next_pay_date, source, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING *`,
+      [
+        userId,
+        payload.name,
+        payload.type,
+        payload.amount,
+        payload.frequency,
+        payload.isPrimary,
+        payload.nextPayDate ?? null,
+        payload.source,
+        payload.isActive,
+      ]
+    );
+    return formatIncomeSource(res.rows[0]);
+  });
+}
+
+export async function updateIncomeSource(userId, id, payload) {
+  return withTransaction(async (client) => {
+    if (payload.isPrimary) {
+      await client.query('UPDATE income_sources SET is_primary = false WHERE user_id = $1', [
+        userId,
+      ]);
+    }
+
+    const fieldMap = {
+      name: 'name',
+      type: 'type',
+      amount: 'amount',
+      frequency: 'frequency',
+      isPrimary: 'is_primary',
+      nextPayDate: 'next_pay_date',
+      source: 'source',
+      isActive: 'is_active',
+    };
+
+    const setClauses = [];
+    const values = [];
+    for (const [k, col] of Object.entries(fieldMap)) {
+      if (payload[k] !== undefined) {
+        values.push(payload[k]);
+        setClauses.push(`${col} = $${values.length}`);
+      }
+    }
+
+    values.push(id, userId);
+    const res = await client.query(
+      `UPDATE income_sources SET ${setClauses.join(', ')}, updated_at = now()
+       WHERE id = $${values.length - 1} AND user_id = $${values.length}
+       RETURNING *`,
+      values
+    );
+
+    if (!res.rows[0]) {
+      throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Income source not found' });
+    }
+    return formatIncomeSource(res.rows[0]);
+  });
+}
+
+export async function deleteIncomeSource(userId, id) {
+  const res = await query(
+    'DELETE FROM income_sources WHERE id = $1 AND user_id = $2 RETURNING id',
+    [id, userId]
+  );
+  if (!res.rows[0]) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Income source not found' });
+  }
+  return { deleted: true, id };
+}
+
+// Recurring Items CRUD
+export async function listRecurringItems(userId, { limit, offset }) {
+  const [rowsRes, countRes] = await Promise.all([
+    query(
+      `SELECT ri.*, c.slug AS category_slug, c.name AS category_name
+       FROM recurring_items ri
+       LEFT JOIN categories c ON c.id = ri.category_id
+       WHERE ri.user_id = $1
+       ORDER BY ri.created_at DESC
+       LIMIT $2 OFFSET $3`,
+      [userId, limit, offset]
+    ),
+    query('SELECT COUNT(*)::int AS total FROM recurring_items WHERE user_id = $1', [userId]),
+  ]);
+
+  return {
+    items: rowsRes.rows.map(formatRecurringItem),
+    total: countRes.rows[0]?.total ?? 0,
+  };
+}
+
+export async function createRecurringItem(userId, payload) {
+  const res = await query(
+    `INSERT INTO recurring_items (user_id, category_id, name, kind, amount, frequency, next_due_date, source, is_active)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     RETURNING *`,
+    [
+      userId,
+      payload.categoryId ?? null,
+      payload.name,
+      payload.kind,
+      payload.amount,
+      payload.frequency,
+      payload.nextDueDate ?? null,
+      payload.source,
+      payload.isActive,
+    ]
+  );
+  return formatRecurringItem(res.rows[0]);
+}
+
+export async function updateRecurringItem(userId, id, payload) {
+  const fieldMap = {
+    categoryId: 'category_id',
+    name: 'name',
+    kind: 'kind',
+    amount: 'amount',
+    frequency: 'frequency',
+    nextDueDate: 'next_due_date',
+    source: 'source',
+    isActive: 'is_active',
+  };
+
+  const setClauses = [];
+  const values = [];
+  for (const [k, col] of Object.entries(fieldMap)) {
+    if (payload[k] !== undefined) {
+      values.push(payload[k]);
+      setClauses.push(`${col} = $${values.length}`);
+    }
+  }
+
+  values.push(id, userId);
+  const res = await query(
+    `UPDATE recurring_items SET ${setClauses.join(', ')}, updated_at = now()
+     WHERE id = $${values.length - 1} AND user_id = $${values.length}
+     RETURNING *`,
+    values
+  );
+
+  if (!res.rows[0]) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Recurring item not found' });
+  }
+  return formatRecurringItem(res.rows[0]);
+}
+
+export async function deleteRecurringItem(userId, id) {
+  const res = await query(
+    'DELETE FROM recurring_items WHERE id = $1 AND user_id = $2 RETURNING id',
+    [id, userId]
+  );
+  if (!res.rows[0]) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Recurring item not found' });
+  }
+  return { deleted: true, id };
+}
+
+// Debts CRUD
+export async function listDebts(userId, { limit, offset }) {
+  const [rowsRes, countRes] = await Promise.all([
+    query('SELECT * FROM debts WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3', [
+      userId,
+      limit,
+      offset,
+    ]),
+    query('SELECT COUNT(*)::int AS total FROM debts WHERE user_id = $1', [userId]),
+  ]);
+
+  return {
+    items: rowsRes.rows.map(formatDebt),
+    total: countRes.rows[0]?.total ?? 0,
+  };
+}
+
+export async function createDebt(userId, payload) {
+  const res = await query(
+    `INSERT INTO debts (user_id, name, balance, monthly_payment, interest_rate, due_day)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING *`,
+    [
+      userId,
+      payload.name,
+      payload.balance,
+      payload.monthlyPayment,
+      payload.interestRate ?? null,
+      payload.dueDay ?? null,
+    ]
+  );
+  return formatDebt(res.rows[0]);
+}
+
+export async function updateDebt(userId, id, payload) {
+  const fieldMap = {
+    name: 'name',
+    balance: 'balance',
+    monthlyPayment: 'monthly_payment',
+    interestRate: 'interest_rate',
+    dueDay: 'due_day',
+  };
+
+  const setClauses = [];
+  const values = [];
+  for (const [k, col] of Object.entries(fieldMap)) {
+    if (payload[k] !== undefined) {
+      values.push(payload[k]);
+      setClauses.push(`${col} = $${values.length}`);
+    }
+  }
+
+  values.push(id, userId);
+  const res = await query(
+    `UPDATE debts SET ${setClauses.join(', ')}, updated_at = now()
+     WHERE id = $${values.length - 1} AND user_id = $${values.length}
+     RETURNING *`,
+    values
+  );
+
+  if (!res.rows[0]) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Debt record not found' });
+  }
+  return formatDebt(res.rows[0]);
+}
+
+export async function deleteDebt(userId, id) {
+  const res = await query('DELETE FROM debts WHERE id = $1 AND user_id = $2 RETURNING id', [
+    id,
+    userId,
+  ]);
+  if (!res.rows[0]) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Debt record not found' });
+  }
+  return { deleted: true, id };
+}
+
+// Onboarding progress & completion
+export async function updateOnboardingProgress(userId, payload) {
+  const setClauses = [];
+  const values = [];
+
+  if (payload.step !== undefined) {
+    values.push(payload.step);
+    setClauses.push(`onboarding_step = $${values.length}`);
+  }
+  if (payload.mode !== undefined) {
+    values.push(payload.mode);
+    setClauses.push(`onboarding_mode = $${values.length}`);
+  }
+  if (payload.draft !== undefined) {
+    values.push(JSON.stringify(payload.draft));
+    setClauses.push(`draft = COALESCE(draft, '{}'::jsonb) || $${values.length}::jsonb`);
+  }
+
+  const nextStatus = payload.status || 'in_progress';
+  values.push(nextStatus);
+  setClauses.push(`onboarding_status = $${values.length}`);
+
+  values.push(userId);
+  const res = await query(
+    `UPDATE profiles SET ${setClauses.join(', ')}, updated_at = now()
+     WHERE user_id = $${values.length}
+     RETURNING *`,
+    values
+  );
+
+  if (!res.rows[0]) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Profile not found' });
+  }
+
+  return { profile: formatProfile(res.rows[0]) };
+}
+
+export async function completeOnboarding(userId, payload = {}) {
+  if (payload.profile) {
+    await updateProfile(userId, payload.profile);
+  }
+
+  const setClauses = ["onboarding_status = 'completed'"];
+  const values = [];
+
+  if (payload.mode !== undefined) {
+    values.push(payload.mode);
+    setClauses.push(`onboarding_mode = $${values.length}`);
+  }
+
+  values.push(userId);
+  const res = await query(
+    `UPDATE profiles SET ${setClauses.join(', ')}, updated_at = now()
+     WHERE user_id = $${values.length}
+     RETURNING *`,
+    values
+  );
+
+  if (!res.rows[0]) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Profile not found' });
+  }
+
+  const financialProfile = await getFinancialProfile(userId);
+
+  return {
+    profile: formatProfile(res.rows[0]),
+    financialProfile,
+  };
+}

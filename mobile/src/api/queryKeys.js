@@ -1,0 +1,25 @@
+/**
+ * Centralized TanStack Query key factory for cache invalidation consistency.
+ */
+export const queryKeys = {
+  health: ['server-health'],
+  auth: {
+    me: ['auth', 'me'],
+  },
+  profile: {
+    detail: ['profile', 'detail'],
+    financial: ['profile', 'financial'],
+  },
+  incomeSources: {
+    all: ['income-sources'],
+    list: (params) => ['income-sources', 'list', params || {}],
+  },
+  recurringItems: {
+    all: ['recurring-items'],
+    list: (params) => ['recurring-items', 'list', params || {}],
+  },
+  debts: {
+    all: ['debts'],
+    list: (params) => ['debts', 'list', params || {}],
+  },
+};

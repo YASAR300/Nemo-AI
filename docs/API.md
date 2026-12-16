@@ -1,0 +1,300 @@
+# Nemo API Reference (`v1`)
+
+Base URL (local): `http://localhost:4000`  
+API prefix: `/api/v1`
+
+All errors follow a consistent envelope:
+```json
+{
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Human-readable description",
+    "details": null
+  }
+}
+```
+
+Common auth/validation codes: `EMAIL_TAKEN`, `INVALID_CREDENTIALS`, `WEAK_PASSWORD`, `TOKEN_EXPIRED`, `TOKEN_REUSE_DETECTED`, `INVALID_TOKEN`, `UNAUTHORIZED`, `VALIDATION_ERROR`, `RATE_LIMITED`, `NOT_FOUND`.
+
+---
+
+## Health
+
+### `GET /health`
+```bash
+curl -s http://localhost:4000/health
+```
+
+---
+
+## Authentication
+
+### `POST /api/v1/auth/signup`
+Creates user, `profiles`, `notification_prefs`, and empty current-month `budgets` row. Password must be at least 8 characters with at least one letter and one number.
+```bash
+curl -s -X POST http://localhost:4000/api/v1/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Aarav Sharma",
+    "email": "aarav@nemo.app",
+    "password": "Password123"
+  }'
+```
+
+### `POST /api/v1/auth/login`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "demo@nemo.app",
+    "password": "Demo@1234"
+  }'
+```
+
+### `POST /api/v1/auth/refresh`
+Rotates the 30-day refresh token and returns a fresh 15-minute access JWT. Replaying a previously rotated token revokes the entire token family (`TOKEN_REUSE_DETECTED`).
+```bash
+curl -s -X POST http://localhost:4000/api/v1/auth/refresh \
+  -H "Content-Type: application/json" \
+  -d '{
+    "refreshToken": "<REFRESH_TOKEN>"
+  }'
+```
+
+### `POST /api/v1/auth/logout`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/auth/logout \
+  -H "Content-Type: application/json" \
+  -d '{
+    "refreshToken": "<REFRESH_TOKEN>"
+  }'
+```
+
+### `GET /api/v1/auth/me`
+```bash
+curl -s http://localhost:4000/api/v1/auth/me \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `POST /api/v1/auth/change-password`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/auth/change-password \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "currentPassword": "Password123",
+    "newPassword": "NewPassword123"
+  }'
+```
+
+### `DELETE /api/v1/auth/account`
+Requires password confirmation and cascades deletion across all user-owned tables.
+```bash
+curl -s -X DELETE http://localhost:4000/api/v1/auth/account \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "password": "NewPassword123"
+  }'
+```
+
+### `GET /api/v1/auth/google/config`
+Returns `{ "configured": true|false }` depending on `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET`.
+```bash
+curl -s http://localhost:4000/api/v1/auth/google/config
+```
+
+### `POST /api/v1/auth/google`
+Verifies either a Supabase Auth session access token (`supabaseAccessToken`, recommended) or a direct Google ID token (`idToken`), and logs in or creates the user.
+```bash
+curl -s -X POST http://localhost:4000/api/v1/auth/google \
+  -H "Content-Type: application/json" \
+  -d '{
+    "supabaseAccessToken": "<SUPABASE_ACCESS_TOKEN>"
+  }'
+```
+
+---
+
+## Profile & Financial Profile
+
+### `GET /api/v1/profile`
+```bash
+curl -s http://localhost:4000/api/v1/profile \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `PATCH /api/v1/profile`
+```bash
+curl -s -X PATCH http://localhost:4000/api/v1/profile \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "occupation": "Product Designer",
+    "currency": "INR",
+    "monthStartDay": 1,
+    "currentSavings": 165000,
+    "hideBalancesOnHome": false
+  }'
+```
+
+### `GET /api/v1/financial-profile`
+Returns merged personal info, income sources, recurring items, debts, savings, goals, challenges, and computed monthly figures tagged with `source: "actual" | "estimate"`.
+```bash
+curl -s http://localhost:4000/api/v1/financial-profile \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+---
+
+## Income Sources CRUD
+
+### `GET /api/v1/income-sources`
+```bash
+curl -s "http://localhost:4000/api/v1/income-sources?page=1&limit=20" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `POST /api/v1/income-sources`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/income-sources \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Monthly Salary",
+    "type": "salary",
+    "amount": 95000,
+    "frequency": "monthly",
+    "isPrimary": true,
+    "nextPayDate": "2027-01-01",
+    "source": "manual"
+  }'
+```
+
+### `PATCH /api/v1/income-sources/:id`
+```bash
+curl -s -X PATCH http://localhost:4000/api/v1/income-sources/<INCOME_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "amount": 100000
+  }'
+```
+
+### `DELETE /api/v1/income-sources/:id`
+```bash
+curl -s -X DELETE http://localhost:4000/api/v1/income-sources/<INCOME_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+---
+
+## Recurring Items CRUD
+
+### `GET /api/v1/recurring-items`
+```bash
+curl -s "http://localhost:4000/api/v1/recurring-items?page=1&limit=20" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `POST /api/v1/recurring-items`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/recurring-items \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Apartment Rent",
+    "kind": "rent",
+    "amount": 22000,
+    "frequency": "monthly",
+    "nextDueDate": "2027-01-05",
+    "source": "manual"
+  }'
+```
+
+### `PATCH /api/v1/recurring-items/:id`
+```bash
+curl -s -X PATCH http://localhost:4000/api/v1/recurring-items/<RECURRING_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "amount": 23000
+  }'
+```
+
+### `DELETE /api/v1/recurring-items/:id`
+```bash
+curl -s -X DELETE http://localhost:4000/api/v1/recurring-items/<RECURRING_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+---
+
+## Debts CRUD
+
+### `GET /api/v1/debts`
+```bash
+curl -s "http://localhost:4000/api/v1/debts?page=1&limit=20" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `POST /api/v1/debts`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/debts \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Scooter Loan EMI",
+    "balance": 68000,
+    "monthlyPayment": 4800,
+    "interestRate": 9.5,
+    "dueDay": 5
+  }'
+```
+
+### `PATCH /api/v1/debts/:id`
+```bash
+curl -s -X PATCH http://localhost:4000/api/v1/debts/<DEBT_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "balance": 63200
+  }'
+```
+
+### `DELETE /api/v1/debts/:id`
+```bash
+curl -s -X DELETE http://localhost:4000/api/v1/debts/<DEBT_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+---
+
+## Onboarding
+
+### `PATCH /api/v1/onboarding/progress`
+```bash
+curl -s -X PATCH http://localhost:4000/api/v1/onboarding/progress \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "step": 3,
+    "mode": "manual",
+    "status": "in_progress",
+    "draft": { "incomeEntered": true }
+  }'
+```
+
+### `POST /api/v1/onboarding/complete`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/onboarding/complete \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "mode": "manual",
+    "profile": {
+      "occupation": "Product Designer",
+      "currency": "INR"
+    }
+  }'
+```

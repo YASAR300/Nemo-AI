@@ -19,6 +19,11 @@ const envSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional().default(''),
   LLM_MODEL_CHAT: z.string().default('claude-sonnet-4-20250514'),
   LLM_MODEL_FAST: z.string().default('claude-haiku-4-5-20251001'),
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
+  GOOGLE_CALLBACK_URL: z.string().optional().default(''),
+  SUPABASE_URL: z.string().optional().default(''),
+  SUPABASE_PUBLISHABLE_KEY: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

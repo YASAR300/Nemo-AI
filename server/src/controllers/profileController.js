@@ -1,0 +1,91 @@
+import * as profileService from '../services/profileService.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { buildPaginatedResponse, parsePagination } from '../utils/pagination.js';
+
+export const getProfile = asyncHandler(async (req, res) => {
+  const data = await profileService.getProfile(req.user.id);
+  return res.status(200).json(data);
+});
+
+export const updateProfile = asyncHandler(async (req, res) => {
+  const data = await profileService.updateProfile(req.user.id, req.body);
+  return res.status(200).json(data);
+});
+
+export const getFinancialProfile = asyncHandler(async (req, res) => {
+  const data = await profileService.getFinancialProfile(req.user.id);
+  return res.status(200).json(data);
+});
+
+export const listIncomeSources = asyncHandler(async (req, res) => {
+  const pagination = parsePagination(req.query);
+  const { items, total } = await profileService.listIncomeSources(req.user.id, pagination);
+  return res.status(200).json(buildPaginatedResponse(items, total, pagination));
+});
+
+export const createIncomeSource = asyncHandler(async (req, res) => {
+  const item = await profileService.createIncomeSource(req.user.id, req.body);
+  return res.status(201).json({ item });
+});
+
+export const updateIncomeSource = asyncHandler(async (req, res) => {
+  const item = await profileService.updateIncomeSource(req.user.id, req.params.id, req.body);
+  return res.status(200).json({ item });
+});
+
+export const deleteIncomeSource = asyncHandler(async (req, res) => {
+  const data = await profileService.deleteIncomeSource(req.user.id, req.params.id);
+  return res.status(200).json(data);
+});
+
+export const listRecurringItems = asyncHandler(async (req, res) => {
+  const pagination = parsePagination(req.query);
+  const { items, total } = await profileService.listRecurringItems(req.user.id, pagination);
+  return res.status(200).json(buildPaginatedResponse(items, total, pagination));
+});
+
+export const createRecurringItem = asyncHandler(async (req, res) => {
+  const item = await profileService.createRecurringItem(req.user.id, req.body);
+  return res.status(201).json({ item });
+});
+
+export const updateRecurringItem = asyncHandler(async (req, res) => {
+  const item = await profileService.updateRecurringItem(req.user.id, req.params.id, req.body);
+  return res.status(200).json({ item });
+});
+
+export const deleteRecurringItem = asyncHandler(async (req, res) => {
+  const data = await profileService.deleteRecurringItem(req.user.id, req.params.id);
+  return res.status(200).json(data);
+});
+
+export const listDebts = asyncHandler(async (req, res) => {
+  const pagination = parsePagination(req.query);
+  const { items, total } = await profileService.listDebts(req.user.id, pagination);
+  return res.status(200).json(buildPaginatedResponse(items, total, pagination));
+});
+
+export const createDebt = asyncHandler(async (req, res) => {
+  const item = await profileService.createDebt(req.user.id, req.body);
+  return res.status(201).json({ item });
+});
+
+export const updateDebt = asyncHandler(async (req, res) => {
+  const item = await profileService.updateDebt(req.user.id, req.params.id, req.body);
+  return res.status(200).json({ item });
+});
+
+export const deleteDebt = asyncHandler(async (req, res) => {
+  const data = await profileService.deleteDebt(req.user.id, req.params.id);
+  return res.status(200).json(data);
+});
+
+export const updateOnboardingProgress = asyncHandler(async (req, res) => {
+  const data = await profileService.updateOnboardingProgress(req.user.id, req.body);
+  return res.status(200).json(data);
+});
+
+export const completeOnboarding = asyncHandler(async (req, res) => {
+  const data = await profileService.completeOnboarding(req.user.id, req.body);
+  return res.status(200).json(data);
+});

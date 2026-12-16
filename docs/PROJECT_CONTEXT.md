@@ -1,11 +1,11 @@
-# Nemo — Project Context
+# Nemo AI — Project Context
 
 > Living engineering reference for all 12 build steps. **Every subsequent step must read this file first and append to the Progress Log at the end.**
 
 ---
 
 ## 1. Product Summary
-**Nemo** is an AI-powered personal finance companion mobile app for people who receive a monthly paycheck. It helps users understand where their money goes, how much they can safely spend, and how much to save.
+**Nemo AI** is an AI-powered personal finance companion mobile app for people who receive a monthly paycheck. It helps users understand where their money goes, how much they can safely spend, and how much to save.
 
 - **Mascot / Companion:** Nemo, a mint-teal blob companion with expressive states (`happy`, `thinking`, `saving`, `scanning`, `celebrating`, `worried`, `surprised`, `listening`, `sleeping`, `wave`, `blink`, `wink`).
 - **Core Journey (12 Steps):** Splash + Auth -> Manual & Voice Onboarding -> PDF Bank Statement Extraction -> Dashboard ("Safe to Spend") -> Income, Expenses, Recurring & Debt -> Budgets -> Goals -> AI Chat with persistent memory & rich UI blocks -> Notifications -> Settings.
@@ -18,6 +18,7 @@
 3. **Development Build:** Use `expo-dev-client` (development build), **not** Expo Go, because native modules (Skia, Reanimated, Keyboard Controller, etc.) are required.
 4. **Production Quality Code:** Small single-purpose components, no giant files, no dead code, no `console.log` left behind, consistent naming, and explicit error handling everywhere.
 5. **UI Quality First:** Smooth 60fps animations with Reanimated / Moti, haptics on meaningful interactions, skeleton loaders, and thoughtfully designed empty and error states.
+6. **Brand Name:** Always use **Nemo AI** (never "Nemo Finance") in all user-facing app titles, badges, and copy.
 
 ---
 
@@ -132,16 +133,37 @@ All tables use `UUID` primary keys (`gen_random_uuid()`), `timestamptz` timestam
 
 ---
 
-## 7. Design Tokens Placeholder
-> Full light/dark theme tokens will be expanded in Step 2. Placeholder baseline:
+## 7. Design System, UI Kit & Nemo Mascot Engine
 
-- **Brand Accent:** Mint-Teal (`#14B8A6` primary, `#0F766E` deep, `#CCFBF1` soft tint)
-- **Neutrals (Light):** Surface `#F8FAFC`, Card `#FFFFFF`, Ink `#0F172A`, Muted `#64748B`, Border `#E2E8F0`
-- **Neutrals (Dark):** Surface `#090E17`, Card `#111827`, Ink `#F8FAFC`, Muted `#94A3B8`, Border `#1E293B`
-- **Semantic:** Success `#10B981`, Warning `#F59E0B`, Danger `#EF4444`, Info `#3B82F6`
-- **Typography:** Display / Headings: `Sora` (`Sora_600SemiBold`, `Sora_700Bold`); Body / UI / Numbers: `Plus Jakarta Sans` (`PlusJakartaSans_400Regular`, `PlusJakartaSans_500Medium`, `PlusJakartaSans_600SemiBold`, `PlusJakartaSans_700Bold`)
-- **Spacing Scale (4pt grid):** `4, 8, 12, 16, 20, 24, 32, 40`
-- **Radius:** `sm: 10`, `md: 16`, `lg: 24`, `pill: 999`
+### Theme Tokens (`src/theme/`)
+- **Light Palette (`lightColors` — Soft Finance):** `background #FAFBF7` (Off White), `surface #FFFFFF`, `surfaceMuted #EFF4F1`, `brand #3FA66B` (Money Green), `brandDark #12372A` (Deep Green), `brandSoft #E8F7EF` (Pale Mint), `accent #F5C443`, `blush #FF9AA2`, `ink #12372A` (Deep Green), `inkMuted #66736D` (Neutral Gray), `border #DCE5DF`, `success #3FA66B`, `warning #F5A524`, `danger #E55353`.
+- **Dark Palette (`darkColors`):** `background #0B1A1F`, `surface #12262E`, `surfaceElevated #18323C`, `surfaceMuted #152B33`, `brand #3CE4BE`, `brandDark #1AB394`, `brandSoft #133A36`, `accent #FFD25A`, `blush #FFA6AE`, `ink #F5FBF9`, `inkMuted #92ADB5`, `border #213D47`, `success #2BD198`, `warning #F7B440`, `danger #F4726F`.
+- **Hook & Provider:** Wrap app in `ThemeProvider` (locked to Light mode `#FAFBF7` per user preference) and read tokens via `useTheme()`.
+- **Typography:** Display & numeric (`Sora_500Medium`, `Sora_600SemiBold`, `Sora_700Bold`), Body & UI (`PlusJakartaSans_400Regular`, `500Medium`, `600SemiBold`, `700Bold`). Scale: `display`, `h1`, `h2`, `h3`, `body`, `bodySmall`, `caption`, `label`, `numeric` (tabular numerals on `display` & `numeric`).
+- **Spacing (4pt grid):** `xs: 4, sm: 8, md: 12, base: 16, lg: 20, xl: 24, xxl: 32, xxxl: 40`.
+- **Radius:** `sm: 12, md: 16, lg: 24, xl: 32, pill: 999`.
+- **Shadows / Elevation:** `createShadows(scheme)` provides `none`, `sm`, `md`, `lg` with iOS `shadow*` + Android `elevation`.
+- **Motion & Haptics:** `motion.durations` (`instant: 110`, `fast: 180`, `normal: 280`, `slow: 450`), `motion.springs` (`gentle`, `bouncy`, `snappy`), `triggerHaptic('tap' | 'select' | 'success' | 'warning' | 'error' | 'heavy')`.
+
+### UI Kit (`src/components/ui/`) & Formatters (`src/utils/`)
+- **Typography & Layout:** `Text`, `ScreenContainer`, `Header`, `Divider`, `Card` (`solid`, `glass`, `gradient`).
+- **Actions & Forms:** `Button` (`primary`, `secondary`, `ghost`, `danger`, loading dots), `IconButton`, `Input` (floating label, focus ring, shake error, secure toggle), `AmountInput`, `Chip`, `ChoiceChip`, `SegmentedControl`, `Switch`.
+- **Data Display & Feedback:** `Avatar`, `Badge`, `CategoryIcon`, `ListItem`, `ProgressBar`, `ProgressRing`, `AnimatedNumber`, `Skeleton`, `SkeletonRow`, `EmptyState`, `ErrorState`, `Sheet` (`@gorhom/bottom-sheet`), `Toaster` & `showToast`.
+- **Currency Util (`src/utils/currency.js`):** `formatCurrency(amount, { currency: 'INR', compact, showSign, decimals })` using `Intl.NumberFormat('en-IN')` + compact Indian formatting (`₹1.2L`, `₹12.4K`, `₹1.5Cr`) with pure-JS fallback.
+- **Showcase Route:** `/dev/design-system` (`mobile/app/dev/design-system.jsx`).
+
+### Nemo Mascot Engine (`src/components/nemo/` & `src/store/useNemo.js`)
+- **Assets (`nemoAssets.js`):** Maps all 12 expressions (`wave`, `saving`, `happy`, `blink`, `thinking`, `listening`, `celebrating`, `worried`, `sleeping`, `surprised`, `scanning`, `wink`) to `mobile/assets/nemo/*.gif` + `NemoFallbackVector` SVG safety fallback.
+- **Components:** `Nemo` (`expression`, `size`, `mood`, `speaking`, `interactive`, breathing, floating + opposite-scaling ground shadow, 3–6s random blink, tap sparkle burst, reduced-motion fallback), `NemoBubble` (SVG tail, typewriter, rich text segments, quick-reply chips), `NemoLoader`, `NemoEmptyState`, `NemoToast`, `NemoGlobalOverlay`.
+
+```jsx
+import { Nemo, NemoBubble } from '@/components/nemo';
+import { Button, Card, ScreenContainer } from '@/components/ui';
+import { useNemo } from '@/store/useNemo';
+
+// Trigger a global celebratory overlay from any screen
+useNemo.getState().react({ mood: 'celebrate', message: 'Goal reached!' });
+```
 
 ---
 
@@ -151,3 +173,18 @@ All tables use `UUID` primary keys (`gen_random_uuid()`), `timestamptz` timestam
 - Created monorepo structure (`mobile/`, `server/`, `docs/PROJECT_CONTEXT.md`).
 - Scaffolded `mobile/` on Expo SDK 58 (JavaScript only, `jsconfig.json` with `@/*` alias, Expo Router entry, Reanimated Babel plugin, Metro config, `app.json`, `eas.json`, placeholder home route with `Sora` and `Plus Jakarta Sans` font loading, `NemoAvatar` wired to the 12 transparent animated `.gif` expressions in `mobile/assets/nemo/`).
 - Scaffolded `server/` on Node.js ESM + Express with Zod env/request validation, Pino logging, central error handler, `asyncHandler`, `GET /health`, `docker-compose.yml` (PostgreSQL 16), and `node-pg-migrate` migrations (`0001_initial_schema.js`, `0002_seed_categories.js`).
+
+### Step 2 — Design System & Animated Nemo Mascot Engine
+- Built complete light (`#FFF8F1` cream) & dark (`#0B1A1F` navy-teal) design tokens, Sora + Plus Jakarta Sans type scale, elevation presets, motion springs, haptic map, `ThemeProvider` & `useTheme()` hook in `mobile/src/theme/`.
+- Added Indian & multi-currency formatter (`formatCurrency`) in `mobile/src/utils/currency.js` and category icon mapping in `mobile/src/utils/categories.js`.
+- Built the full animated UI kit in `mobile/src/components/ui/` (`Text`, `Button`, `IconButton`, `Input`, `AmountInput`, `Chip`, `ChoiceChip`, `SegmentedControl`, `Card`, `Avatar`, `Badge`, `ProgressBar`, `ProgressRing`, `Switch`, `ListItem`, `Divider`, `Sheet`, `Toaster`/`showToast`, `Skeleton`, `EmptyState`, `ErrorState`, `ScreenContainer`, `Header`, `AnimatedNumber`, `CategoryIcon`).
+- Built the Nemo Mascot Engine (`Nemo`, `nemoAssets.js` with `NemoFallbackVector`, `NemoParticles.jsx`, `NemoBubble`, `NemoLoader`, `NemoEmptyState`, `NemoToast`, `NemoGlobalOverlay`, and `useNemo` Zustand store).
+- Created the interactive `/dev/design-system` showcase route and updated `/` and `_layout.jsx`.
+
+### Step 3 — Authentication & Data-Access Foundation
+- Locked mobile theme to **Light mode only** (`app.json` `userInterfaceStyle: "light"` and `ThemeProvider`).
+- Added migration `0003_auth_token_families.js` (case-insensitive `LOWER(email)` unique index + `refresh_tokens.family_id` & `replaced_by_id`).
+- Built server auth (`signup`, `login`, `refresh` with rotating tokens & family reuse revocation, `logout`, `me`, `change-password`, `delete account`), `requireAuth` middleware, rate limiting, money normalizer & pagination helpers, profile/financial-profile/onboarding APIs, CRUD for `income_sources`, `recurring_items`, `debts`, and `npm run seed:demo` (`demo@nemo.app` / `Demo@1234`).
+- Built mobile `tokenStorage.js` (`expo-secure-store`), Axios single-flight refresh & NetInfo offline interceptor in `src/api/client.js`, TanStack Query client + `AppState` focus manager + `queryKeys`, `authApi`/`profileApi`/`onboardingApi`, `useAuthStore` Zustand store, `OfflineBanner`, `GlobalErrorBoundary`, Expo Router route guard (`(auth)` / `(onboarding)` / `(tabs)`), and temporary auth/onboarding/home screens.
+- Documented every endpoint with `curl` examples in `docs/API.md`.
+- Added Google OAuth via Supabase (`POST /api/v1/auth/google` accepting `supabaseAccessToken` or `idToken`, migration `0004_google_auth.js`, mobile `GoogleButton`, deep-link handler in `_layout.jsx` & `(auth)/google.jsx`), live password rules revealed after typing with Cross/Check pills, Soft Finance light-only palette with matte light-black CTAs, and **Nemo AI** branding across app & docs.
