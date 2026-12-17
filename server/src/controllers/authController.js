@@ -50,6 +50,7 @@ export const googleConfig = asyncHandler(async (_req, res) => {
     configured: supabaseConfigured || directConfigured,
     mode: supabaseConfigured ? 'supabase' : directConfigured ? 'google_oauth' : 'none',
     supabaseUrl: supabaseConfigured ? env.SUPABASE_URL : null,
+    webClientId: env.GOOGLE_CLIENT_ID || null,
   });
 });
 

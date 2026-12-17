@@ -12,7 +12,7 @@ import * as Linking from 'expo-linking';
 import { SplashScreen, Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { LogBox, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -24,6 +24,24 @@ import { Toaster, showToast } from '@/components/ui';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider, useTheme } from '@/theme';
 import { parseOAuthCallbackUrl } from '@/utils/oauthCallback';
+
+if (__DEV__) {
+  const IGNORED_REANIMATED_WEB_DEPS =
+    '[Reanimated] Dependencies should only be used on the web and are always ignored on native';
+  LogBox.ignoreLogs([IGNORED_REANIMATED_WEB_DEPS]);
+
+  // Suppress third-party library noise (e.g. keyboard-controller / bottom-sheet passing web deps on native)
+  if (!global.__nemoWarnFilterInstalled) {
+    global.__nemoWarnFilterInstalled = true;
+    const origWarn = console.warn;
+    console.warn = (...args) => {
+      if (typeof args[0] === 'string' && args[0].includes(IGNORED_REANIMATED_WEB_DEPS)) {
+        return;
+      }
+      origWarn(...args);
+    };
+  }
+}
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

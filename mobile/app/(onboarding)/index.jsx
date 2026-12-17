@@ -26,7 +26,13 @@ export default function OnboardingPlaceholderScreen() {
         profile: occupation.trim() ? { occupation: occupation.trim() } : undefined,
       });
       setProfile(data.profile);
-      reactNemo({ mood: 'celebrate', message: 'You are all set!' });
+      reactNemo({
+        mood: 'celebrate',
+        badge: 'ONBOARDING COMPLETE',
+        title: 'You are all set!',
+        subtitle: 'Your Nemo AI profile is ready. Let us take a look at your money flow.',
+        ctaLabel: 'Enter Nemo AI',
+      });
     } catch (err) {
       showToast.error('Onboarding error', err.message || 'Could not complete onboarding.');
     } finally {

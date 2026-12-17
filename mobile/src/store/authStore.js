@@ -1,9 +1,9 @@
-import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { authApi } from '@/api/authApi';
-import { HOST_URL, normalizeApiError, registerForceLogoutHandler } from '@/api/client';
+import { normalizeApiError, registerForceLogoutHandler } from '@/api/client';
 import { queryClient } from '@/api/queryClient';
+import { signInWithNativeGoogle } from '@/utils/nativeGoogleAuth';
 import {
   clearTokens,
   getAccessToken,
@@ -139,35 +139,41 @@ export const useAuthStore = create((set, get) => ({
   startGoogleAuth: async () => {
     try {
       const cfg = await authApi.getGoogleConfig().catch(() => null);
-      const supabaseUrl = (
-        process.env.EXPO_PUBLIC_SUPABASE_URL ||
-        cfg?.supabaseUrl ||
+      const webClientId = (
+        process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+        cfg?.webClientId ||
         ''
-      ).replace(/\/$/, '');
+      ).trim();
 
-      const redirectUri = Linking.createURL('auth/google');
-
-      if (supabaseUrl) {
-        const authorizeUrl =
-          `${supabaseUrl}/auth/v1/authorize` +
-          `?provider=google` +
-          `&redirect_to=${encodeURIComponent(redirectUri)}` +
-          `&prompt=select_account`;
-        await Linking.openURL(authorizeUrl);
-        return;
+      const result = await signInWithNativeGoogle(webClientId);
+      if (result.cancelled || !result.idToken) {
+        return { cancelled: true };
       }
 
-      if (!cfg?.configured) {
-        throw {
-          code: 'GOOGLE_AUTH_NOT_CONFIGURED',
-          message: 'Configure Supabase or Google OAuth credentials in .env to enable Google Sign-In.',
-        };
-      }
+      const data = await authApi.googleLogin({
+        idToken: result.idToken,
+        deviceInfo: getDeviceInfo(),
+      });
 
-      const authUrl = `${HOST_URL}/api/v1/auth/google/start?redirect=${encodeURIComponent(redirectUri)}`;
-      await Linking.openURL(authUrl);
+      await saveTokens(data.tokens);
+      set({
+        user: data.user,
+        profile: data.profile,
+        status: deriveStatus(data.profile),
+        isBootstrapped: true,
+      });
+      return { cancelled: false, data };
     } catch (err) {
-      if (err?.code === 'GOOGLE_AUTH_NOT_CONFIGURED') throw err;
+      if (
+        err?.code === 'GOOGLE_AUTH_NOT_CONFIGURED' ||
+        err?.code === 'REBUILD_REQUIRED' ||
+        err?.code === 'UNSUPPORTED_PLATFORM' ||
+        err?.code === 'GOOGLE_NO_ID_TOKEN' ||
+        err?.code === 'IN_PROGRESS' ||
+        err?.code === 'PLAY_SERVICES'
+      ) {
+        throw err;
+      }
       throw normalizeApiError(err);
     }
   },

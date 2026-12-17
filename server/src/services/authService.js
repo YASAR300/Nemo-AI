@@ -544,14 +544,41 @@ export async function loginWithSupabaseToken({ supabaseAccessToken, deviceInfo }
  * Verify a Google ID token via Google tokeninfo and sign in or create the user.
  */
 export async function loginWithGoogleIdToken({ idToken, deviceInfo }) {
-  if (!env.GOOGLE_CLIENT_ID) {
-    throw new AppError({
-      statusCode: 501,
-      code: 'GOOGLE_AUTH_NOT_CONFIGURED',
-      message: 'Google Sign-In is not configured on the server yet (missing GOOGLE_CLIENT_ID).',
+  // 1. If Supabase Auth is configured, exchange native Google id_token via Supabase first
+  if (isSupabaseAuthConfigured()) {
+    const baseUrl = env.SUPABASE_URL.replace(/\/$/, '');
+    const sbRes = await fetch(`${baseUrl}/auth/v1/token?grant_type=id_token`, {
+      method: 'POST',
+      headers: {
+        apikey: env.SUPABASE_PUBLISHABLE_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        provider: 'google',
+        id_token: idToken,
+      }),
     });
+
+    if (sbRes.ok) {
+      const sbData = await sbRes.json().catch(() => null);
+      const sbUser = sbData?.user;
+      if (sbUser?.id && sbUser?.email) {
+        const meta = sbUser.user_metadata || {};
+        const googleIdentity = Array.isArray(sbUser.identities)
+          ? sbUser.identities.find((i) => i.provider === 'google')
+          : null;
+        return authenticateGoogleProfile({
+          sub: googleIdentity?.id || sbUser.id,
+          email: sbUser.email,
+          name: meta.full_name || meta.name || sbUser.email.split('@')[0],
+          picture: meta.avatar_url || meta.picture || null,
+          deviceInfo: deviceInfo || { provider: 'supabase_native_google' },
+        });
+      }
+    }
   }
 
+  // 2. Direct verification via Google tokeninfo
   const verifyUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`;
   const res = await fetch(verifyUrl);
   if (!res.ok) {
@@ -563,11 +590,23 @@ export async function loginWithGoogleIdToken({ idToken, deviceInfo }) {
   }
 
   const claims = await res.json();
-  if (claims.aud !== env.GOOGLE_CLIENT_ID || !claims.email || !claims.sub) {
+  const validIssuer =
+    claims.iss === 'accounts.google.com' || claims.iss === 'https://accounts.google.com';
+  const emailVerified = claims.email_verified === true || claims.email_verified === 'true';
+
+  if (!validIssuer || !emailVerified || !claims.email || !claims.sub) {
     throw new AppError({
       statusCode: 401,
       code: 'INVALID_TOKEN',
-      message: 'Google token audience or claims mismatch',
+      message: 'Google token claims validation failed',
+    });
+  }
+
+  if (env.GOOGLE_CLIENT_ID && claims.aud !== env.GOOGLE_CLIENT_ID) {
+    throw new AppError({
+      statusCode: 401,
+      code: 'INVALID_TOKEN',
+      message: 'Google token audience mismatch',
     });
   }
 
@@ -576,7 +615,7 @@ export async function loginWithGoogleIdToken({ idToken, deviceInfo }) {
     email: claims.email,
     name: claims.name,
     picture: claims.picture,
-    deviceInfo,
+    deviceInfo: deviceInfo || { provider: 'native_google' },
   });
 }
 

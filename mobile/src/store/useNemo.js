@@ -8,6 +8,7 @@ const MOOD_DEFAULT_EXPRESSION = {
 };
 
 let reactionSeq = 0;
+let dismissTimer = null;
 
 /**
  * Global Nemo reaction store so any screen can trigger `useNemo.getState().react('celebrate')`.
@@ -17,13 +18,19 @@ export const useNemo = create((set) => ({
 
   /**
    * Trigger a global Nemo overlay reaction.
-   * @param {'celebrate' | 'thinking' | 'worried' | 'idle' | { mood?: string, expression?: string, message?: string, duration?: number }} input
+   * @param {'celebrate' | 'thinking' | 'worried' | 'idle' | { mood?: string, expression?: string, badge?: string, title?: string, message?: string, subtitle?: string, ctaLabel?: string, onAction?: () => void, duration?: number }} input
    */
   react: (input) => {
     const config = typeof input === 'string' ? { mood: input } : input || {};
     const mood = config.mood || 'celebrate';
     const expression = config.expression || MOOD_DEFAULT_EXPRESSION[mood] || 'celebrating';
-    const duration = config.duration ?? 2200;
+    const defaultDuration = mood === 'celebrate' ? 4200 : 2400;
+    const duration = config.duration ?? defaultDuration;
+
+    if (dismissTimer) {
+      clearTimeout(dismissTimer);
+      dismissTimer = null;
+    }
 
     reactionSeq += 1;
     const id = reactionSeq;
@@ -33,17 +40,29 @@ export const useNemo = create((set) => ({
         id,
         mood,
         expression,
+        badge: config.badge || null,
+        title: config.title || null,
         message: config.message || null,
+        subtitle: config.subtitle || null,
+        ctaLabel: config.ctaLabel || null,
+        onAction: typeof config.onAction === 'function' ? config.onAction : null,
         duration,
       },
     });
 
     if (duration > 0) {
-      setTimeout(() => {
+      dismissTimer = setTimeout(() => {
+        dismissTimer = null;
         set((state) => (state.activeReaction?.id === id ? { activeReaction: null } : state));
       }, duration);
     }
   },
 
-  dismiss: () => set({ activeReaction: null }),
+  dismiss: () => {
+    if (dismissTimer) {
+      clearTimeout(dismissTimer);
+      dismissTimer = null;
+    }
+    set({ activeReaction: null });
+  },
 }));

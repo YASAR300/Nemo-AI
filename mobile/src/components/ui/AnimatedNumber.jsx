@@ -54,8 +54,7 @@ export function AnimatedNumber({
       if (rounded !== prev) {
         runOnJS(setDisplayValue)(rounded);
       }
-    },
-    [animatedVal]
+    }
   );
 
   const text = formatter

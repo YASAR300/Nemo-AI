@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useMemo } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -58,12 +58,14 @@ export function SparkleBurst({ size, triggerKey }) {
   );
 }
 
-function ConfettiPiece({ index, size, triggerKey }) {
+function ConfettiPiece({ index, total, size, triggerKey }) {
   const { colors } = useTheme();
-  const palette = [colors.accent, colors.brand, colors.blush, colors.success, colors.info];
+  const palette = [colors.brand, colors.accent, colors.brandDark, colors.blush, '#5ED190'];
   const color = palette[index % palette.length];
-  const angle = ((index * 36 - 90) * Math.PI) / 180;
-  const dist = size * (0.48 + (index % 3) * 0.14);
+  const angle = ((index * (360 / total) - 90) * Math.PI) / 180;
+  const dist = size * (0.52 + (index % 3) * 0.16);
+  const isDot = index % 4 === 1;
+  const isDiamond = index % 4 === 3;
 
   const progress = useSharedValue(0);
 
@@ -71,19 +73,20 @@ function ConfettiPiece({ index, size, triggerKey }) {
     if (!triggerKey) return;
     progress.value = 0;
     progress.value = withDelay(
-      (index % 4) * 35,
-      withTiming(1, { duration: 820, easing: Easing.out(Easing.quad) })
+      (index % 5) * 32,
+      withTiming(1, { duration: 920, easing: Easing.out(Easing.quad) })
     );
   }, [triggerKey, index, progress]);
 
   const style = useAnimatedStyle(() => {
     const x = Math.cos(angle) * dist * progress.value;
-    const y = Math.sin(angle) * dist * progress.value + 16 * progress.value * progress.value;
-    const rotate = `${progress.value * (index % 2 === 0 ? 220 : -220)}deg`;
-    const opacity = progress.value < 0.65 ? 1 : Math.max(0, (1 - progress.value) / 0.35);
+    const y = Math.sin(angle) * dist * progress.value + 22 * progress.value * progress.value;
+    const rotateDeg = progress.value * (index % 2 === 0 ? 260 : -260) + (isDiamond ? 45 : 0);
+    const scale = 0.6 + Math.sin(progress.value * Math.PI) * 0.55;
+    const opacity = progress.value < 0.68 ? 1 : Math.max(0, (1 - progress.value) / 0.32);
     return {
       opacity: triggerKey ? opacity : 0,
-      transform: [{ translateX: x }, { translateY: y }, { rotate }],
+      transform: [{ translateX: x }, { translateY: y }, { rotate: `${rotateDeg}deg` }, { scale }],
     };
   });
 
@@ -93,8 +96,9 @@ function ConfettiPiece({ index, size, triggerKey }) {
         styles.confetti,
         {
           backgroundColor: color,
-          width: index % 2 === 0 ? 8 : 6,
-          height: index % 2 === 0 ? 5 : 9,
+          width: isDot ? 7 : isDiamond ? 7 : 10,
+          height: isDot ? 7 : isDiamond ? 7 : 5,
+          borderRadius: isDot ? 999 : isDiamond ? 2 : 3,
         },
         style,
       ]}
@@ -106,10 +110,107 @@ function ConfettiPiece({ index, size, triggerKey }) {
  * Celebratory confetti burst around Nemo when mood="celebrate".
  */
 export function ConfettiBurst({ size, triggerKey }) {
+  const total = 14;
   return (
     <View pointerEvents="none" style={styles.centerOverlay}>
-      {Array.from({ length: 10 }).map((_, idx) => (
-        <ConfettiPiece key={idx} index={idx} size={size} triggerKey={triggerKey} />
+      {Array.from({ length: total }).map((_, idx) => (
+        <ConfettiPiece key={idx} index={idx} total={total} size={size} triggerKey={triggerKey} />
+      ))}
+    </View>
+  );
+}
+
+function ShowerPiece({ piece, screenHeight, triggerKey }) {
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = 0;
+    progress.value = withDelay(
+      piece.delay,
+      withTiming(1, { duration: piece.duration, easing: Easing.out(Easing.quad) })
+    );
+  }, [triggerKey, piece.delay, piece.duration, progress]);
+
+  const style = useAnimatedStyle(() => {
+    const y = -36 + (screenHeight * 0.85 + 60) * progress.value;
+    const x = piece.startX + Math.sin(progress.value * Math.PI * piece.swayFreq + piece.phase) * piece.swayAmp;
+    const rotate = `${piece.spinDir * progress.value * 420}deg`;
+    const flutter = 0.45 + Math.abs(Math.cos(progress.value * Math.PI * 5)) * 0.55;
+    const fadeIn = progress.value < 0.08 ? progress.value / 0.08 : 1;
+    const fadeOut = progress.value > 0.72 ? Math.max(0, (1 - progress.value) / 0.28) : 1;
+    return {
+      opacity: fadeIn * fadeOut * 0.92,
+      transform: [
+        { translateX: x },
+        { translateY: y },
+        { rotate },
+        { scaleY: flutter },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.showerPiece,
+        {
+          width: piece.width,
+          height: piece.height,
+          borderRadius: piece.borderRadius,
+          backgroundColor: piece.color,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+/**
+ * Full-screen 60fps celebratory confetti shower for the global Nemo celebrating overlay.
+ */
+export function CelebrationConfettiShower({ triggerKey }) {
+  const { width, height } = useWindowDimensions();
+  const { colors } = useTheme();
+
+  const pieces = useMemo(() => {
+    const palette = [
+      colors.brand,
+      colors.accent,
+      colors.brandDark,
+      colors.blush,
+      '#6FD39B',
+      '#F7D060',
+    ];
+    return Array.from({ length: 28 }).map((_, idx) => {
+      const kind = idx % 3;
+      const lane = ((idx + 0.5) / 28) * Math.max(width - 28, 280);
+      const jitter = ((idx * 37) % 24) - 12;
+      return {
+        id: idx,
+        startX: lane + jitter,
+        width: kind === 0 ? 11 : kind === 1 ? 8 : 7,
+        height: kind === 0 ? 5 : kind === 1 ? 8 : 7,
+        borderRadius: kind === 1 ? 999 : 2.5,
+        color: palette[idx % palette.length],
+        delay: (idx % 7) * 75,
+        duration: 2100 + (idx % 5) * 320,
+        swayAmp: 16 + (idx % 4) * 9,
+        swayFreq: 2 + (idx % 3) * 0.8,
+        phase: (idx * 0.9) % (Math.PI * 2),
+        spinDir: idx % 2 === 0 ? 1 : -1,
+      };
+    });
+  }, [width, colors.brand, colors.accent, colors.brandDark, colors.blush]);
+
+  return (
+    <View pointerEvents="none" style={styles.showerLayer}>
+      {pieces.map((piece) => (
+        <ShowerPiece
+          key={`${triggerKey}-${piece.id}`}
+          piece={piece}
+          screenHeight={height}
+          triggerKey={triggerKey}
+        />
       ))}
     </View>
   );
@@ -181,7 +282,16 @@ const styles = StyleSheet.create({
   },
   confetti: {
     position: 'absolute',
-    borderRadius: 2,
+  },
+  showerLayer: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 3,
+    overflow: 'hidden',
+  },
+  showerPiece: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
   thinkingWrap: {
     position: 'absolute',

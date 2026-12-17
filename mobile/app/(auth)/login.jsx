@@ -62,7 +62,10 @@ export default function LoginScreen() {
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     try {
-      await startGoogleAuth();
+      const res = await startGoogleAuth();
+      if (!res?.cancelled) {
+        showToast.success('Signed in with Google!', 'Welcome to Nemo AI.');
+      }
     } catch (err) {
       showToast.info('Google Sign-In', err.message || 'Could not start Google Sign-In.');
     } finally {

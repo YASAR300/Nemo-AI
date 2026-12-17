@@ -130,7 +130,13 @@ export default function DesignSystemScreen() {
               icon={<Sparkles size={18} color={colors.brandDark} />}
               variant="brand"
               onPress={() =>
-                reactNemo({ mood: 'celebrate', message: 'Design system at 60fps!' })
+                reactNemo({
+                  mood: 'celebrate',
+                  badge: 'NEMO AI STUDIO',
+                  title: 'Design system at 60fps!',
+                  subtitle: 'Full-screen confetti, frosted backdrop, spotlight halo, and Soft Finance polish.',
+                  ctaLabel: 'Nice!',
+                })
               }
             />
           }
@@ -172,7 +178,13 @@ export default function DesignSystemScreen() {
               ]}
               onChipPress={(chip) => {
                 if (chip.value === 'celebrate') {
-                  reactNemo({ mood: 'celebrate', message: 'Payday milestone unlocked!' });
+                  reactNemo({
+                    mood: 'celebrate',
+                    badge: 'PAYDAY MILESTONE',
+                    title: 'Payday milestone unlocked!',
+                    subtitle: 'You stayed under budget and saved an extra ₹5,200 this cycle.',
+                    ctaLabel: 'Awesome',
+                  });
                 } else {
                   sheetRef.current?.present();
                 }
@@ -561,7 +573,13 @@ export default function DesignSystemScreen() {
             fullWidth
             onPress={() => {
               sheetRef.current?.dismiss();
-              reactNemo({ mood: 'celebrate', message: 'Sheet action completed!' });
+              reactNemo({
+                mood: 'celebrate',
+                badge: 'ACTION COMPLETE',
+                title: 'Sheet action completed!',
+                subtitle: 'Everything is synced cleanly with your Nemo AI workspace.',
+                ctaLabel: 'Done',
+              });
             }}
           />
         </View>
