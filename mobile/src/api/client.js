@@ -1,5 +1,6 @@
 import NetInfo from '@react-native-community/netinfo';
 import axios from 'axios';
+import Constants from 'expo-constants';
 import {
   clearTokens,
   getAccessToken,
@@ -7,7 +8,28 @@ import {
   saveTokens,
 } from '@/utils/tokenStorage';
 
-export const HOST_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+function resolveDevHostUrl() {
+  const configured = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+  if (!__DEV__) return configured;
+  try {
+    const rawHostUri =
+      Constants.expoConfig?.hostUri ||
+      Constants.manifest2?.extra?.expoGo?.debuggerHost ||
+      Constants.manifest?.debuggerHost ||
+      '';
+    const metroHost = String(rawHostUri).split(':')[0];
+    if (metroHost && /^(\d{1,3}\.){3}\d{1,3}$/.test(metroHost) && configured.startsWith('http://')) {
+      const parsed = new URL(configured);
+      const port = parsed.port || '4000';
+      return `http://${metroHost}:${port}`;
+    }
+  } catch {
+    // Fallback to configured EXPO_PUBLIC_API_URL
+  }
+  return configured;
+}
+
+export const HOST_URL = resolveDevHostUrl();
 const API_BASE_URL = `${HOST_URL}/api/v1`;
 
 const USER_FRIENDLY_ERRORS = {
