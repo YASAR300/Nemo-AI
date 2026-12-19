@@ -1,37 +1,40 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ChevronRight, FileText, FileUp, Sparkles } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { profileApi, queryKeys, statementApi } from '@/api';
+import { MotiView } from 'moti';
+import { useCallback, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { dashboardApi, profileApi, queryKeys, statementApi } from '@/api';
 import { Nemo } from '@/components/nemo';
-import { FLOATING_TAB_BAR_CLEARANCE } from '@/features/navigation/FloatingTabBar';
+import { SegmentedControl, showToast, Text } from '@/components/ui';
 import {
-  Badge,
-  Button,
-  Card,
-  Divider,
-  ListItem,
-  ScreenContainer,
-  SkeletonRow,
-  Text,
-} from '@/components/ui';
+  AddCashflowSheet,
+  CashflowStreamsSection,
+  MoneyHeroCard,
+  RecentTransactionsPreview,
+  StatementsSection,
+} from '@/features/money';
+import { FLOATING_TAB_BAR_CLEARANCE } from '@/features/navigation/FloatingTabBar';
 import { useAuthStore } from '@/store/authStore';
 import { useTheme } from '@/theme';
-import { formatCurrency } from '@/utils/currency';
-import { triggerHaptic } from '@/utils/haptics';
 
-const STATUS_BADGE = {
-  parsing: { label: 'Processing', tone: 'warning' },
-  ready_for_review: { label: 'Ready to review', tone: 'brand' },
-  confirmed: { label: 'Imported', tone: 'success' },
-  failed: { label: 'Needs attention', tone: 'danger' },
-};
+function getCurrentMonthKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
 
 export default function MoneyTabScreen() {
   const router = useRouter();
-  const { colors, fonts, radius, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
+  const { colors, fonts, spacing } = useTheme();
   const profile = useAuthStore((s) => s.profile);
   const currency = profile?.currency || 'INR';
+
+  const [segment, setSegment] = useState('all');
+  const [sheetMode, setSheetMode] = useState('income');
+  const addSheetRef = useRef(null);
+  const currentMonth = getCurrentMonthKey();
 
   const statementsQuery = useQuery({
     queryKey: queryKeys.statements.all,
@@ -43,174 +46,208 @@ export default function MoneyTabScreen() {
     queryFn: profileApi.getFinancialProfile,
   });
 
+  const dashboardQuery = useQuery({
+    queryKey: queryKeys.dashboard.month(currentMonth),
+    queryFn: () => dashboardApi.getDashboard(currentMonth),
+  });
+
+  const invalidateMoney = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.statements.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.profile.financial }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+    ]);
+  }, [queryClient]);
+
+  const deleteIncomeMut = useMutation({
+    mutationFn: (id) => profileApi.deleteIncomeSource(id),
+    onSuccess: async () => {
+      await invalidateMoney();
+      showToast.info('Income source removed');
+    },
+    onError: (err) => showToast.error('Could not delete', err?.message),
+  });
+
+  const deleteRecurringMut = useMutation({
+    mutationFn: (id) => profileApi.deleteRecurringItem(id),
+    onSuccess: async () => {
+      await invalidateMoney();
+      showToast.info('Recurring item removed');
+    },
+    onError: (err) => showToast.error('Could not delete', err?.message),
+  });
+
+  const deleteDebtMut = useMutation({
+    mutationFn: (id) => profileApi.deleteDebt(id),
+    onSuccess: async () => {
+      await invalidateMoney();
+      showToast.info('Loan removed');
+    },
+    onError: (err) => showToast.error('Could not delete', err?.message),
+  });
+
   const statements = statementsQuery.data || [];
   const fp = financialQuery.data;
+  const dash = dashboardQuery.data;
+
+  const hasActual = Boolean(dash?.hasTransactions);
+  const incomeAmt = hasActual
+    ? Number(dash?.income?.received?.amount || 0)
+    : Number(fp?.computed?.monthlyIncome?.amount || 0);
+  const committedAmt =
+    Number(fp?.computed?.monthlyCommittedExpenses?.amount || 0) +
+    Number(fp?.computed?.monthlyDebtRepayments?.amount || 0);
+  const netAmt = hasActual
+    ? Number(dash?.availableBalance?.amount || 0)
+    : Number(fp?.computed?.monthlyLeftover?.amount || 0);
+
+  const isRefreshing =
+    (statementsQuery.isRefetching || financialQuery.isRefetching || dashboardQuery.isRefetching) &&
+    !statementsQuery.isPending;
+
+  const handleOpenAdd = useCallback((mode) => {
+    setSheetMode(mode);
+    addSheetRef.current?.present();
+  }, []);
 
   return (
-    <ScreenContainer contentContainerStyle={{ gap: spacing.lg, paddingBottom: FLOATING_TAB_BAR_CLEARANCE + 16 }}>
-      <View style={styles.headerRow}>
-        <View>
-          <Text variant="h1" style={{ fontFamily: fonts.displayBold }}>
-            Money
-          </Text>
-          <Text variant="bodySmall" muted>
-            Bank statements, income & recurring cashflow
-          </Text>
-        </View>
-        <Nemo expression="saving" size={56} interactive={false} />
-      </View>
-
-      {/* Bank Statement Entry Card */}
-      <Card variant="gradient" padding={18} elevation="md">
-        <View style={styles.uploadCard}>
-          <View style={styles.uploadTop}>
-            <View style={[styles.iconTile, { backgroundColor: colors.surface }]}>
-              <FileUp size={20} color={colors.brandDark} />
-            </View>
-            <Badge label="PDF Extraction" tone="brand" dot />
-          </View>
-          <Text variant="h3" style={{ fontFamily: fonts.displayBold }}>
-            Upload a bank statement
-          </Text>
-          <Text variant="bodySmall" muted style={{ lineHeight: 20 }}>
-            Extract real transactions, detect subscriptions, and upgrade your Nemo estimates.
-          </Text>
-          <Button
-            title="Upload Statement PDF"
-            size="lg"
-            fullWidth
-            leftIcon={<Sparkles size={17} color={colors.white} />}
-            onPress={() => {
-              triggerHaptic('tap');
-              router.push('/statement/upload?from=money');
-            }}
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top, 12) + 8,
+            paddingBottom: FLOATING_TAB_BAR_CLEARANCE + 24,
+            paddingHorizontal: spacing.lg,
+          },
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={invalidateMoney}
+            tintColor={colors.brand}
+            colors={[colors.brand, '#22272B']}
           />
-        </View>
-      </Card>
-
-      {/* Recent Statements */}
-      <Card padding={spacing.base}>
-        <View style={{ gap: spacing.sm }}>
-          <View style={styles.sectionHead}>
-            <Text variant="h3">Recent Statements</Text>
-            <Badge label={`${statements.length}`} tone="neutral" />
-          </View>
-
-          {statementsQuery.isPending ? (
-            <View style={{ gap: 10 }}>
-              <SkeletonRow />
-              <SkeletonRow />
+        }
+      >
+        <View style={[styles.innerMax, { gap: spacing.base }]}>
+          {/* Header */}
+          <MotiView
+            from={{ opacity: 0, translateY: 8 }}
+            animate={{ opacity: 1, translateY: 0 }}
+            transition={{ type: 'timing', duration: 240 }}
+            style={styles.headerRow}
+          >
+            <View style={{ flex: 1 }}>
+              <Text variant="h1" style={{ fontFamily: fonts.displayBold }}>
+                Money
+              </Text>
+              <Text variant="bodySmall" color={colors.inkMuted} style={{ marginTop: 2 }}>
+                Cashflow streams, bank PDFs & recurring bills
+              </Text>
             </View>
-          ) : statements.length === 0 ? (
-            <Text variant="bodySmall" muted style={{ paddingVertical: 8 }}>
-              No statements uploaded yet. Upload your latest bank PDF above to get started.
-            </Text>
-          ) : (
-            statements.map((stmt, idx) => {
-              const badge = STATUS_BADGE[stmt.status] || { label: stmt.status, tone: 'neutral' };
-              const txCount = stmt.summary?.transactionCount;
-              return (
-                <View key={stmt.id}>
-                  {idx > 0 ? <Divider /> : null}
-                  <Pressable
-                    onPress={() => {
-                      triggerHaptic('tap');
-                      router.push(`/statement/${stmt.id}?from=money`);
-                    }}
-                    style={styles.stmtRow}
-                  >
-                    <View style={[styles.stmtIcon, { backgroundColor: colors.surfaceMuted, borderRadius: radius.sm }]}>
-                      <FileText size={18} color={colors.brandDark} />
-                    </View>
-                    <View style={styles.stmtCopy}>
-                      <Text variant="bodySmall" numberOfLines={1} style={{ fontFamily: fonts.bodyBold }}>
-                        {stmt.bankName || stmt.fileName}
-                      </Text>
-                      <Text variant="caption" muted numberOfLines={1}>
-                        {txCount ? `${txCount} transactions` : stmt.fileName}
-                      </Text>
-                    </View>
-                    <Badge label={badge.label} tone={badge.tone} />
-                    <ChevronRight size={16} color={colors.inkMuted} />
-                  </Pressable>
-                </View>
-              );
-            })
-          )}
-        </View>
-      </Card>
+            <View style={[styles.nemoPill, { backgroundColor: colors.brandSoft, borderColor: colors.border }]}>
+              <Nemo expression="saving" size={46} showShadow={false} interactive={false} />
+            </View>
+          </MotiView>
 
-      {/* Monthly Cashflow Summary */}
-      {fp?.computed ? (
-        <Card padding={spacing.base}>
-          <View style={{ gap: spacing.sm }}>
-            <Text variant="h3">Monthly Baseline</Text>
-            <ListItem
-              title="Monthly Income"
-              subtitle={`Source: ${fp.computed.monthlyIncome.source}`}
-              right={
-                <Text variant="numeric" color={colors.success}>
-                  {formatCurrency(fp.computed.monthlyIncome.amount, { currency })}
-                </Text>
-              }
+          {/* Segmented filter bar */}
+          <SegmentedControl
+            options={[
+              { label: 'Overview', value: 'all' },
+              { label: 'Statements', value: 'statements' },
+              { label: 'Cashflow', value: 'streams' },
+            ]}
+            value={segment}
+            onChange={setSegment}
+          />
+
+          {/* Light-black Cashflow Hero */}
+          {segment === 'all' ? (
+            <MotiView
+              from={{ opacity: 0, translateY: 10 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              transition={{ type: 'timing', duration: 260, delay: 40 }}
+            >
+              <MoneyHeroCard
+                currency={currency}
+                netAmount={netAmt}
+                incomeAmount={incomeAmt}
+                committedAmount={committedAmt}
+                statementsCount={statements.length}
+                basis={hasActual ? 'actual' : 'estimate'}
+                hasActualStatements={hasActual}
+                onUploadPress={() => router.push('/statement/upload?from=money')}
+                onVoicePress={() => router.push('/(onboarding)/voice')}
+              />
+            </MotiView>
+          ) : null}
+
+          {/* Statements Hub */}
+          {segment === 'all' || segment === 'statements' ? (
+            <StatementsSection
+              currency={currency}
+              statements={statements}
+              isLoading={statementsQuery.isPending}
+              onUploadPress={() => router.push('/statement/upload?from=money')}
+              onOpenStatement={(id) => router.push(`/statement/${id}?from=money`)}
             />
-            <Divider />
-            <ListItem
-              title="Committed Bills"
-              subtitle={`Source: ${fp.computed.monthlyCommittedExpenses.source}`}
-              right={
-                <Text variant="numeric">
-                  {formatCurrency(fp.computed.monthlyCommittedExpenses.amount, { currency })}
-                </Text>
-              }
+          ) : null}
+
+          {/* Income, Subscriptions/Bills & Debts */}
+          {segment === 'all' || segment === 'streams' ? (
+            <CashflowStreamsSection
+              currency={currency}
+              incomeSources={fp?.incomeSources || []}
+              recurringItems={fp?.recurringItems || []}
+              debts={fp?.debts || []}
+              onOpenAdd={handleOpenAdd}
+              onDeleteIncome={(id) => deleteIncomeMut.mutate(id)}
+              onDeleteRecurring={(id) => deleteRecurringMut.mutate(id)}
+              onDeleteDebt={(id) => deleteDebtMut.mutate(id)}
             />
-          </View>
-        </Card>
-      ) : null}
-    </ScreenContainer>
+          ) : null}
+
+          {/* Verified ledger preview */}
+          {segment === 'all' ? (
+            <RecentTransactionsPreview
+              currency={currency}
+              transactions={dash?.recentTransactions || []}
+            />
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <AddCashflowSheet sheetRef={addSheetRef} initialMode={sheetMode} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  scrollContent: {
+    alignItems: 'center',
+  },
+  innerMax: {
+    width: '100%',
+    maxWidth: 540,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
-  uploadCard: {
-    gap: 10,
-  },
-  uploadTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  iconTile: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+  nemoPill: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  stmtRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-  },
-  stmtIcon: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stmtCopy: {
-    flex: 1,
-    gap: 2,
+    overflow: 'hidden',
   },
 });
