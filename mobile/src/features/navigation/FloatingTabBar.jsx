@@ -35,12 +35,12 @@ const SideTabItem = memo(function SideTabItem({ routeKey, isFocused, onPress, on
   const cfg = TAB_CONFIG[routeKey];
   const Icon = cfg?.Icon || Home;
 
-  const scale = useSharedValue(isFocused ? 1.06 : 1);
+  const scale = useSharedValue(isFocused ? 1.04 : 1);
   const pillOpacity = useSharedValue(isFocused ? 1 : 0);
 
   useEffect(() => {
-    scale.value = withSpring(isFocused ? 1.08 : 1, { damping: 16, stiffness: 280, mass: 0.7 });
-    pillOpacity.value = withTiming(isFocused ? 1 : 0, { duration: 180 });
+    scale.value = withSpring(isFocused ? 1.04 : 1, { damping: 18, stiffness: 280, mass: 0.7 });
+    pillOpacity.value = withTiming(isFocused ? 1 : 0, { duration: 160 });
   }, [isFocused, pillOpacity, scale]);
 
   const iconWrapStyle = useAnimatedStyle(() => ({
@@ -49,10 +49,10 @@ const SideTabItem = memo(function SideTabItem({ routeKey, isFocused, onPress, on
 
   const pillStyle = useAnimatedStyle(() => ({
     opacity: pillOpacity.value,
-    transform: [{ scale: 0.88 + pillOpacity.value * 0.12 }],
+    transform: [{ scale: 0.92 + pillOpacity.value * 0.08 }],
   }));
 
-  const tint = isFocused ? LIGHT_BLACK : colors.inkMuted;
+  const tint = isFocused ? '#16191D' : colors.inkMuted;
 
   return (
     <Pressable
@@ -63,22 +63,27 @@ const SideTabItem = memo(function SideTabItem({ routeKey, isFocused, onPress, on
       accessibilityLabel={cfg?.label}
       style={styles.tabPressable}
     >
+      {/* Concentric focus pill matching outer stadium curvature (radius 32 - 6px inset = 26) */}
       <Animated.View
         pointerEvents="none"
         style={[
           styles.activePill,
-          { backgroundColor: colors.surfaceMuted },
+          {
+            backgroundColor: '#EAF7F0',
+            borderColor: '#D4EDE0',
+          },
           pillStyle,
         ]}
       />
       <Animated.View style={[styles.iconWrap, iconWrapStyle]}>
-        <Icon size={20} strokeWidth={isFocused ? 2.4 : 1.9} color={tint} />
+        <Icon size={19} strokeWidth={isFocused ? 2.4 : 1.9} color={tint} />
       </Animated.View>
       <Text
         numberOfLines={1}
         style={{
           fontFamily: isFocused ? fonts.bodyBold : fonts.bodyMedium,
           fontSize: 10.5,
+          lineHeight: 13,
           color: tint,
           marginTop: 2,
         }}
@@ -149,10 +154,10 @@ const CenterNemoButton = memo(function CenterNemoButton({ isFocused, hasInsight,
       }}
       onLongPress={onLongPress}
       onPressIn={() => {
-        pressScale.value = withSpring(0.9, { damping: 14, stiffness: 320 });
+        pressScale.value = withSpring(0.92, { damping: 14, stiffness: 320 });
       }}
       onPressOut={() => {
-        pressScale.value = withSpring(isFocused ? 1.05 : 1, { damping: 12, stiffness: 260 });
+        pressScale.value = withSpring(isFocused ? 1.04 : 1, { damping: 12, stiffness: 260 });
       }}
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
@@ -195,7 +200,7 @@ const CenterNemoButton = memo(function CenterNemoButton({ isFocused, hasInsight,
 });
 
 /**
- * Custom floating glassmorphic 5-tab navigation bar for Nemo AI.
+ * Custom floating 5-tab navigation bar with concentric focus pill and raised Nemo orb.
  */
 export function FloatingTabBar({ state, navigation }) {
   const { colors } = useTheme();
@@ -204,30 +209,25 @@ export function FloatingTabBar({ state, navigation }) {
   const bottomOffset = Math.max(insets.bottom, 10) + 6;
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.outerWrapper,
-        { bottom: bottomOffset },
-      ]}
-    >
+    <View pointerEvents="box-none" style={[styles.outerWrapper, { bottom: bottomOffset }]}>
       <View
         style={[
           styles.pillShell,
           {
             backgroundColor: colors.surface,
-            borderColor: colors.border,
+            borderColor: '#E4EAE6',
           },
         ]}
       >
-        {/* Clipped BlurView background layer so shadow on pillShell never smears on Android */}
-        <View pointerEvents="none" style={styles.blurClip}>
-          <BlurView
-            intensity={Platform.OS === 'ios' ? 40 : 22}
-            tint="light"
-            style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.92)' }]}
-          />
-        </View>
+        {Platform.OS === 'ios' ? (
+          <View pointerEvents="none" style={styles.blurClip}>
+            <BlurView
+              intensity={42}
+              tint="light"
+              style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255, 255, 255, 0.88)' }]}
+            />
+          </View>
+        ) : null}
 
         <View style={styles.tabsRow}>
           {state.routes.map((route, index) => {
@@ -295,18 +295,18 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 460,
     height: 64,
-    borderRadius: 28,
+    borderRadius: 32,
     borderWidth: 1,
     shadowColor: '#16191D',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.09,
-    shadowRadius: 16,
-    elevation: 5,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
     position: 'relative',
   },
   blurClip: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: 27,
+    borderRadius: 31,
     overflow: 'hidden',
   },
   tabsRow: {
@@ -314,7 +314,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
   },
   tabPressable: {
     flex: 1,
@@ -324,48 +325,45 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   activePill: {
-    position: 'absolute',
-    top: 4,
-    bottom: 4,
-    left: 6,
-    right: 6,
-    borderRadius: 18,
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 26,
+    borderWidth: 1,
   },
   iconWrap: {
     alignItems: 'center',
     justifyContent: 'center',
   },
   centerSlot: {
-    width: 68,
+    width: 66,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -22,
+    marginTop: -20,
   },
   centerOrbShadow: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     shadowColor: '#16191D',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 3,
   },
   centerInnerGlow: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   centerNemoImg: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
   },
   insightDot: {
     position: 'absolute',
