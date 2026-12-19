@@ -1,0 +1,120 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 7 0 R /F2 8 0 R >> >> >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 6 0 R /Resources << /Font << /F1 7 0 R /F2 8 0 R >> >> >>
+endobj
+5 0 obj
+<< /Length 1469 >>
+stream
+BT
+/F1 13 Tf
+42 790 Td
+(HDFC BANK LTD - ACCOUNT STATEMENT) Tj
+/F1 9.5 Tf
+0 -18 Td
+(Account No: XXXXXXXX4821   |   Account Holder: Demo User   |   Currency: INR) Tj
+0 -14 Td
+(Statement Period: 01/03/2026 to 31/03/2026   |   IFSC: HDFC0000142) Tj
+0 -14 Td
+(Opening Balance: 42,500.00   |   Page 1 of 2) Tj
+0 -22 Td
+/F2 9 Tf
+(Date         Narration / Particulars                            Amount          Balance) Tj
+0 -10 Td
+(------------------------------------------------------------------------------------------) Tj
+/F2 8.8 Tf
+0 -16 Td
+(01/03/2026   NEFT-ACME TECH PVT LTD-SALARY CREDIT              85,000.00 Cr   1,27,500.00) Tj
+0 -16 Td
+(02/03/2026   UPI/DR/48102938/NOBROKER RENT/rent@okicici        22,000.00 Dr   1,05,500.00) Tj
+0 -16 Td
+(03-Mar-26    UPI/DR/48104412/BLINKIT/blinkit@yesb               1,420.50 Dr   1,04,079.50) Tj
+0 -16 Td
+(04/03/2026   NETFLIX.COM MUMBAI AUTO PAY                          649.00 Dr   1,03,430.50) Tj
+0 -16 Td
+(06/03/2026   UPI/DR/48109234/SWIGGY/swiggy@ybl                    540.00 Dr   1,02,890.50) Tj
+0 -16 Td
+(07/03/2026   SPOTIFY INDIA AUTOPAY                                119.00 Dr   1,02,771.50) Tj
+0 -16 Td
+(09/03/2026   UBER INDIA SYSTEMS PVT LTD                           385.00 Dr   1,02,386.50) Tj
+0 -16 Td
+(11-Mar-26    BESCOM ELECTRICITY BILL BBPS                       1,890.00 Dr   1,00,496.50) Tj
+0 -16 Td
+(13/03/2026   AMAZON RETAIL INDIA                                2,999.00 Dr     97,497.50) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Length 1583 >>
+stream
+BT
+/F1 13 Tf
+42 790 Td
+(HDFC BANK LTD - ACCOUNT STATEMENT) Tj
+/F1 9.5 Tf
+0 -18 Td
+(Account No: XXXXXXXX4821   |   Account Holder: Demo User   |   Currency: INR) Tj
+0 -14 Td
+(Statement Period: 01/03/2026 to 31/03/2026   |   IFSC: HDFC0000142) Tj
+0 -14 Td
+(Opening Balance: 42,500.00   |   Page 2 of 2) Tj
+0 -22 Td
+/F2 9 Tf
+(Date         Narration / Particulars                            Amount          Balance) Tj
+0 -10 Td
+(------------------------------------------------------------------------------------------) Tj
+/F2 8.8 Tf
+0 -16 Td
+(15/03/2026   UPI/DR/48155012/ZOMATO/zomato@icici                  680.00 Dr     96,817.50) Tj
+0 -16 Td
+(16/03/2026   APOLLO PHARMACY BENGALURU                            845.00 Dr     95,972.50) Tj
+0 -16 Td
+(18/03/2026   UPI/DR/48166100/ARJUN TRADERS/arjun@ybl              430.00 Dr     95,542.50) Tj
+0 -16 Td
+(20/03/2026   PVR CINEMAS BOOKMYSHOW                               920.00 Dr     94,622.50) Tj
+0 -16 Td
+(22/03/2026   UPI/DR/48177201/LOCAL ARTISAN STUDIO               1,500.00 Dr     93,122.50) Tj
+0 -16 Td
+(25/03/2026   CRED CLUB CREDIT CARD PAYMENT                      8,500.00 Dr     84,622.50) Tj
+0 -16 Td
+(28/03/2026   CASHBACK REWARD CREDIT                               250.00 Cr     84,872.50) Tj
+0 -16 Td
+(30/03/2026   UPI/DR/48199001/ZEPTO/zepto@axl                    1,120.00 Dr     83,752.50) Tj
+0 -22 Td
+(------------------------------------------------------------------------------------------) Tj
+0 -16 Td
+/F1 9.5 Tf
+(Closing Balance: 83,752.50   |   Total Credits: 85,250.00   |   Total Debits: 43,997.50) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000257 00000 n 
+0000000393 00000 n 
+0000001914 00000 n 
+0000003549 00000 n 
+0000003624 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+3692
+%%EOF

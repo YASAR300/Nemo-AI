@@ -87,7 +87,9 @@ export const IntroMeetNemoVisual = memo(function IntroMeetNemoVisual({ isActive 
           { backgroundColor: colors.brandSoft, borderColor: colors.border },
         ]}
       />
-      <Nemo expression="wave" size={146} paused={paused} />
+      <View style={styles.meetNemoWrap}>
+        <Nemo expression="wave" size={146} paused={paused} />
+      </View>
 
       <Animated.View
         renderToHardwareTextureAndroid
@@ -274,6 +276,11 @@ const styles = StyleSheet.create({
     height: 196,
     borderRadius: 999,
     borderWidth: 1.5,
+  },
+  meetNemoWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 10,
   },
   floatPill: {
     position: 'absolute',

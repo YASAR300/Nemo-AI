@@ -6,11 +6,6 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FAFBF7"
-    },
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -48,7 +43,18 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.nemo-ai"
         }
-      ]
+      ],
+      "./plugins/withAndroidBuildMemory",
+      "expo-document-picker",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#3FA66B"
+        }
+      ],
+      "react-native-blob-util",
+      "expo-speech-recognition"
     ],
     "experiments": {
       "typedRoutes": false

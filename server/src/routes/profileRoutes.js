@@ -16,6 +16,7 @@ import {
   updateIncomeSourceSchema,
   updateProfileSchema,
   updateRecurringItemSchema,
+  voiceOnboardingTurnSchema,
 } from '../validators/profileValidators.js';
 
 const router = Router();
@@ -55,6 +56,11 @@ router.post(
   '/onboarding/complete',
   validate(onboardingCompleteSchema),
   profileController.completeOnboarding
+);
+router.post(
+  '/onboarding/voice/turn',
+  validate(voiceOnboardingTurnSchema),
+  profileController.voiceOnboardingTurn
 );
 
 export default router;

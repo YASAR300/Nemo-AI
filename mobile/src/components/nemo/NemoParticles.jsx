@@ -178,7 +178,7 @@ export const CelebrationConfettiShower = memo(function CelebrationConfettiShower
     ];
     return Array.from({ length: count }).map((_, idx) => {
       const kind = idx % 3;
-      const lane = ((idx + 0.5) / count) * Math.max(width - 28, 280);
+      const lane = 14 + ((idx + 0.5) / count) * Math.max(width - 28, 280);
       const jitter = ((idx * 37) % 24) - 12;
       return {
         id: idx,

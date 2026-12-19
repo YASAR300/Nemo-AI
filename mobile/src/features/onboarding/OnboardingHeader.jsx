@@ -1,7 +1,8 @@
+import { useRouter } from 'expo-router';
 import { ArrowLeft, Check, Mic } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { IconButton, Text, showToast } from '@/components/ui';
+import { IconButton, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 import { ONBOARDING_CHAPTERS } from './constants';
@@ -16,15 +17,13 @@ export function OnboardingHeader({
   onBack,
   onSelectChapter,
 }) {
+  const router = useRouter();
   const { colors, fonts, radius } = useTheme();
   const isReview = currentChapter === 'review';
 
   const handleVoicePress = () => {
     triggerHaptic('select');
-    showToast.info(
-      'Talk to Nemo — Coming in a moment',
-      'Voice onboarding arrives in Step 7 and will share this same saved draft.'
-    );
+    router.push('/(onboarding)/voice');
   };
 
   return (
@@ -60,19 +59,19 @@ export function OnboardingHeader({
           onPress={handleVoicePress}
           hitSlop={6}
           accessibilityRole="button"
-          accessibilityLabel="Talk to Nemo voice mode, coming soon"
+          accessibilityLabel="Talk to Nemo voice mode"
           style={({ pressed }) => [
             styles.voicePill,
             {
-              backgroundColor: colors.surfaceMuted,
-              borderColor: colors.border,
+              backgroundColor: colors.brandSoft,
+              borderColor: '#BBE4CC',
               borderRadius: radius.pill,
-              opacity: pressed ? 0.72 : 0.9,
+              opacity: pressed ? 0.75 : 1,
             },
           ]}
         >
-          <Mic size={14} color={colors.inkMuted} />
-          <Text variant="caption" style={{ fontFamily: fonts.bodySemiBold, color: colors.inkMuted }}>
+          <Mic size={14} color={colors.brandDark} />
+          <Text variant="caption" style={{ fontFamily: fonts.bodyBold, color: colors.brandDark }}>
             Talk to Nemo
           </Text>
         </Pressable>

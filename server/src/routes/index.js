@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import authRoutes from './authRoutes.js';
+import dashboardRoutes from './dashboardRoutes.js';
 import healthRoutes from './healthRoutes.js';
 import profileRoutes from './profileRoutes.js';
+import statementRoutes from './statementRoutes.js';
 
 const router = Router();
 
@@ -17,7 +19,9 @@ apiV1.get('/', (_req, res) => {
 });
 
 apiV1.use('/auth', authRoutes);
+apiV1.use('/', dashboardRoutes);
 apiV1.use('/', profileRoutes);
+apiV1.use('/', statementRoutes);
 
 router.use('/api/v1', apiV1);
 

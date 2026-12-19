@@ -94,6 +94,7 @@ export async function updateProfile(userId, payload) {
       analyticsOptIn: 'analytics_opt_in',
       aiMemoryOptIn: 'ai_memory_opt_in',
       hideBalancesOnHome: 'hide_balances_on_home',
+      deleteStatementAfterParse: 'delete_statement_after_parse',
     };
 
     const setClauses = [];

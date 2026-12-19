@@ -1,5 +1,6 @@
 import * as goalService from '../services/goalService.js';
 import * as profileService from '../services/profileService.js';
+import { processVoiceOnboardingTurn } from '../services/voice/voiceOnboardingService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildPaginatedResponse, parsePagination } from '../utils/pagination.js';
 
@@ -88,6 +89,11 @@ export const updateOnboardingProgress = asyncHandler(async (req, res) => {
 
 export const completeOnboarding = asyncHandler(async (req, res) => {
   const data = await profileService.completeOnboarding(req.user.id, req.body);
+  return res.status(200).json(data);
+});
+
+export const voiceOnboardingTurn = asyncHandler(async (req, res) => {
+  const data = await processVoiceOnboardingTurn(req.user.id, req.body);
   return res.status(200).json(data);
 });
 

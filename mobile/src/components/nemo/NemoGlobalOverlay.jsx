@@ -430,6 +430,7 @@ const styles = StyleSheet.create({
   mascotWrap: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingTop: 10,
   },
   pill: {
     flexDirection: 'row',

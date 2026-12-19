@@ -16,7 +16,7 @@ export function ChapterStatement({ onNext }) {
 
   const handleUploadPress = () => {
     triggerHaptic('tap');
-    router.push('/(onboarding)/statement-placeholder');
+    router.push('/statement/upload?from=onboarding');
   };
 
   const handleSkip = () => {

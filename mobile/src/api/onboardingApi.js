@@ -10,4 +10,11 @@ export const onboardingApi = {
     const res = await apiClient.post('/onboarding/complete', payload);
     return res.data;
   },
+
+  async voiceTurn(payload) {
+    const res = await apiClient.post('/onboarding/voice/turn', payload, {
+      timeout: 30000,
+    });
+    return res.data;
+  },
 };

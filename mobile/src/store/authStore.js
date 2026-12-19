@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { authApi } from '@/api/authApi';
 import { normalizeApiError, registerForceLogoutHandler } from '@/api/client';
 import { queryClient } from '@/api/queryClient';
-import { signInWithNativeGoogle } from '@/utils/nativeGoogleAuth';
+import { clearNativeGoogleSession, signInWithNativeGoogle } from '@/utils/nativeGoogleAuth';
 import { getHasSeenIntro, setHasSeenIntro } from '@/utils/onboardingPrefs';
 import {
   clearTokens,
@@ -131,6 +131,7 @@ export const useAuthStore = create((set, get) => ({
       }
     } finally {
       await clearTokens();
+      await clearNativeGoogleSession();
       queryClient.clear();
       set({ user: null, profile: null, status: 'signedOut' });
     }

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { LogOut, Palette, RefreshCw } from 'lucide-react-native';
+import { FileUp, LogOut, Palette, RefreshCw } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { normalizeApiError, profileApi, queryKeys } from '@/api';
 import { Nemo, NemoBubble } from '@/components/nemo';
@@ -147,6 +147,13 @@ export default function SignedInHomeScreen() {
       </Card>
 
       <View style={{ gap: spacing.sm }}>
+        <Button
+          title="Upload Bank Statement PDF"
+          variant="primary"
+          fullWidth
+          leftIcon={<FileUp size={17} color={colors.white} />}
+          onPress={() => router.push('/statement/upload?from=dashboard')}
+        />
         <Button
           title="Open /dev/design-system"
           variant="secondary"

@@ -331,3 +331,68 @@ curl -s -X POST http://localhost:4000/api/v1/goals \
     "targetDate": "2027-06-01"
   }'
 ```
+
+---
+
+## Bank Statements
+
+### `POST /api/v1/statements`
+Upload a PDF statement (`multipart/form-data`, field `file`, max 10MB, optional `password`). Returns `202` with `statement` (`status: "parsing"`, `stage: "uploading"`).
+```bash
+curl -s -X POST http://localhost:4000/api/v1/statements \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -F "file=@docs/sample-hdfc-statement.pdf"
+```
+
+### `POST /api/v1/statements/:id/retry`
+Unlock and re-run extraction when a statement failed with `PASSWORD_REQUIRED`.
+```bash
+curl -s -X POST http://localhost:4000/api/v1/statements/<STATEMENT_ID>/retry \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "password": "your-pdf-password" }'
+```
+
+### `GET /api/v1/statements` & `GET /api/v1/statements/:id`
+Poll `GET /api/v1/statements/:id` every 1.5s to track `stage` (`uploading` -> `reading_pages` -> `finding_transactions` -> `categorising` -> `building_summary` -> `ready`) and inspect staged `transactions` + `conflicts`.
+```bash
+curl -s http://localhost:4000/api/v1/statements/<STATEMENT_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `PATCH /api/v1/statements/:id/transactions/:txId` & `PATCH .../transactions/bulk`
+```bash
+curl -s -X PATCH http://localhost:4000/api/v1/statements/<STATEMENT_ID>/transactions/<TX_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "categorySlug": "dining", "merchant": "Swiggy" }'
+```
+
+### `POST /api/v1/statements/:id/transactions` & `DELETE /api/v1/statements/:id/transactions/:txId`
+Add a missing transaction or exclude a staged row before confirming.
+
+### `POST /api/v1/statements/:id/confirm`
+Move staged rows into `transactions` (`source: "statement"`, deduped on `external_hash`) and apply conflict resolutions.
+```bash
+curl -s -X POST http://localhost:4000/api/v1/statements/<STATEMENT_ID>/confirm \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "conflictResolutions": [] }'
+```
+
+---
+
+## Voice Onboarding ("Talk to Nemo")
+
+### `POST /api/v1/onboarding/voice/turn`
+Process one conversational turn (`en-IN`, `hi-IN`, or `hinglish`), persisting confirmed facts into onboarding tables (`source: 'onboarding_estimate'`) and returning `{ assistantText, extracted, capturedChips, nextTopic, needsConfirmation, done, financialProfile }`.
+```bash
+curl -s -X POST http://localhost:4000/api/v1/onboarding/voice/turn \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "sessionId": "voice-session-1",
+    "locale": "en-IN",
+    "transcript": "I earn 60k, rent is 15k and I pay 5k EMI"
+  }'
+```

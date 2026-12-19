@@ -12,7 +12,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge, Button, Text } from '@/components/ui';
 import {
   IntroChatVisual,
@@ -65,7 +65,7 @@ const PaginationDot = memo(function PaginationDot({ index, scrollX, width }) {
   return <Animated.View style={[styles.dot, dotStyle]} />;
 });
 
-const SlideItem = memo(function SlideItem({ item, index, width, scrollX, isActive }) {
+const SlideItem = memo(function SlideItem({ item, index, width, height, scrollX, isActive }) {
   const { colors, fonts } = useTheme();
   const Visual = item.Visual;
 
@@ -85,7 +85,7 @@ const SlideItem = memo(function SlideItem({ item, index, width, scrollX, isActiv
   });
 
   return (
-    <View style={[styles.slide, { width }]}>
+    <View style={[styles.slide, { width }, height ? { height } : null]}>
       <View style={styles.slideInner}>
         <Animated.View style={[styles.visualWrap, visualParallaxStyle]}>
           <Visual isActive={isActive} />
@@ -117,6 +117,7 @@ const SlideItem = memo(function SlideItem({ item, index, width, scrollX, isActiv
 export default function IntroCarouselScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { colors, fonts } = useTheme();
   const markIntroSeen = useAuthStore((s) => s.markIntroSeen);
 
@@ -124,6 +125,7 @@ export default function IntroCarouselScreen() {
   const scrollX = useSharedValue(0);
   const lastPageRef = useSharedValue(0);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [pagerHeight, setPagerHeight] = useState(0);
 
   const handlePageChanged = (nextIdx) => {
     setActiveIndex(nextIdx);
@@ -162,7 +164,12 @@ export default function IntroCarouselScreen() {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <SkiaAmbientBlobs variant="intro" />
 
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+      <View
+        style={[
+          styles.safeArea,
+          { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
+        ]}
+      >
         <View style={styles.topBar}>
           <View style={styles.brandTag}>
             <Text variant="h3" style={{ fontFamily: fonts.displayBold, color: colors.ink }}>
@@ -197,27 +204,37 @@ export default function IntroCarouselScreen() {
           )}
         </View>
 
-        <Animated.ScrollView
-          ref={scrollRef}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          bounces={false}
-          scrollEventThrottle={16}
-          onScroll={scrollHandler}
+        <View
           style={styles.pager}
+          onLayout={(e) => {
+            const h = Math.round(e.nativeEvent.layout.height);
+            if (h > 0 && h !== pagerHeight) setPagerHeight(h);
+          }}
         >
-          {SLIDES.map((item, idx) => (
-            <SlideItem
-              key={item.key}
-              item={item}
-              index={idx}
-              width={width}
-              scrollX={scrollX}
-              isActive={activeIndex === idx}
-            />
-          ))}
-        </Animated.ScrollView>
+          <Animated.ScrollView
+            ref={scrollRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            bounces={false}
+            scrollEventThrottle={16}
+            onScroll={scrollHandler}
+            style={styles.pagerScroll}
+            contentContainerStyle={styles.pagerContent}
+          >
+            {SLIDES.map((item, idx) => (
+              <SlideItem
+                key={item.key}
+                item={item}
+                index={idx}
+                width={width}
+                height={pagerHeight}
+                scrollX={scrollX}
+                isActive={activeIndex === idx}
+              />
+            ))}
+          </Animated.ScrollView>
+        </View>
 
         <Animated.View
           entering={FadeInDown.duration(240)}
@@ -265,7 +282,7 @@ export default function IntroCarouselScreen() {
             />
           )}
         </Animated.View>
-      </SafeAreaView>
+      </View>
     </View>
   );
 }
@@ -301,8 +318,14 @@ const styles = StyleSheet.create({
   pager: {
     flex: 1,
   },
-  slide: {
+  pagerScroll: {
     flex: 1,
+  },
+  pagerContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+  },
+  slide: {
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -12,7 +12,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Nemo } from '@/components/nemo';
 import { Text } from '@/components/ui';
 import { useTheme } from '@/theme';
@@ -30,12 +30,12 @@ const WORDMARK_LETTERS = [
 ];
 
 const COINS = [
-  { angleDeg: -148, dist: 96, delay: 430, size: 28 },
-  { angleDeg: -102, dist: 108, delay: 475, size: 24 },
-  { angleDeg: -52, dist: 106, delay: 515, size: 30 },
-  { angleDeg: -16, dist: 96, delay: 555, size: 24 },
-  { angleDeg: 196, dist: 98, delay: 595, size: 26 },
-  { angleDeg: 18, dist: 92, delay: 630, size: 22 },
+  { angleDeg: -150, dist: 98, delay: 430, size: 28 },
+  { angleDeg: -112, dist: 106, delay: 475, size: 24 },
+  { angleDeg: -68, dist: 106, delay: 515, size: 30 },
+  { angleDeg: -30, dist: 98, delay: 555, size: 24 },
+  { angleDeg: 162, dist: 94, delay: 595, size: 26 },
+  { angleDeg: 18, dist: 94, delay: 630, size: 22 },
 ];
 
 const GoldCoin = memo(function GoldCoin({ angleDeg, dist, delay, size, reducedMotion }) {
@@ -139,6 +139,8 @@ const LetterReveal = memo(function LetterReveal({ char, accent, index, reducedMo
  * @param {{ onFinish: () => void }} props
  */
 export function AnimatedSplash({ onFinish }) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { colors, fonts } = useTheme();
   const reducedMotion = useReducedMotion();
   const finishedRef = useRef(false);
@@ -237,12 +239,12 @@ export function AnimatedSplash({ onFinish }) {
       <SkiaAmbientBlobs variant="splash" paused />
 
       <Pressable
-        style={styles.pressFill}
+        style={[styles.pressFill, { width, height }]}
         onPress={handleSkip}
         accessibilityRole="button"
         accessibilityLabel="Nemo AI splash screen. Tap anywhere to skip"
       >
-        <SafeAreaView style={styles.safeWrap}>
+        <View style={[styles.safeWrap, { width, height }]}>
           <View style={styles.centerStage}>
             <View style={styles.mascotBox}>
               {COINS.map((coin, index) => (
@@ -283,12 +285,15 @@ export function AnimatedSplash({ onFinish }) {
             </Animated.View>
           </View>
 
-          <Animated.View entering={FadeIn.delay(650).duration(260)} style={styles.skipHint}>
+          <Animated.View
+            entering={FadeIn.delay(650).duration(260)}
+            style={[styles.skipHint, { bottom: Math.max(insets.bottom, 18) + 14 }]}
+          >
             <Text variant="caption" muted>
               Tap anywhere to continue
             </Text>
           </Animated.View>
-        </SafeAreaView>
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -300,17 +305,17 @@ const styles = StyleSheet.create({
     zIndex: 9999,
   },
   pressFill: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   safeWrap: {
-    flex: 1,
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 24,
+    justifyContent: 'center',
     paddingHorizontal: 24,
   },
   centerStage: {
-    flex: 1,
+    width: '100%',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 14,
@@ -324,7 +329,7 @@ const styles = StyleSheet.create({
   },
   floorRipple: {
     position: 'absolute',
-    bottom: 12,
+    bottom: 18,
     width: 96,
     height: 24,
     borderRadius: 999,
@@ -360,6 +365,8 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   skipHint: {
-    paddingBottom: 6,
+    position: 'absolute',
+    bottom: 28,
+    alignSelf: 'center',
   },
 });

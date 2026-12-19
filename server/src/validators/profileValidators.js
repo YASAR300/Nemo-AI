@@ -42,6 +42,7 @@ export const updateProfileSchema = {
       analyticsOptIn: z.boolean().optional(),
       aiMemoryOptIn: z.boolean().optional(),
       hideBalancesOnHome: z.boolean().optional(),
+      deleteStatementAfterParse: z.boolean().optional(),
     })
     .refine((obj) => Object.keys(obj).length > 0, {
       message: 'At least one profile field is required',
@@ -175,4 +176,14 @@ export const updateGoalSchema = {
     .refine((o) => Object.keys(o).length > 0, {
       message: 'At least one field is required',
     }),
+};
+
+export const voiceOnboardingTurnSchema = {
+  body: z.object({
+    sessionId: z.string().trim().min(1, 'sessionId is required').max(120),
+    transcript: z.string().max(1500).optional().default(''),
+    locale: z.enum(['en-IN', 'hi-IN', 'hinglish']).optional().default('en-IN'),
+    init: z.boolean().optional().default(false),
+    reset: z.boolean().optional().default(false),
+  }),
 };

@@ -26,4 +26,9 @@ export const queryKeys = {
     all: ['goals'],
     list: (params) => ['goals', 'list', params || {}],
   },
+  statements: {
+    all: ['statements'],
+    detail: (id) => ['statements', 'detail', id],
+    categories: ['statements', 'categories'],
+  },
 };

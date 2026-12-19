@@ -82,6 +82,7 @@ export function formatProfile(row) {
     analyticsOptIn: row.analytics_opt_in,
     aiMemoryOptIn: row.ai_memory_opt_in,
     hideBalancesOnHome: row.hide_balances_on_home,
+    deleteStatementAfterParse: row.delete_statement_after_parse ?? true,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

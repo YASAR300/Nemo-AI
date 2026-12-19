@@ -12,6 +12,19 @@ export function isNativeGoogleSignInAvailable() {
 }
 
 /**
+ * Best-effort clear of cached native Google account selection.
+ */
+export async function clearNativeGoogleSession() {
+  if (!isNativeGoogleSignInAvailable()) return;
+  try {
+    const { GoogleSignin } = require('@react-native-google-signin/google-signin');
+    await GoogleSignin.signOut();
+  } catch {
+    // Ignore if not configured or already signed out
+  }
+}
+
+/**
  * Launch the native in-app Google Account Picker sheet and return an ID token.
  * Returns `{ cancelled: true }` if user dismissed the sheet.
  * @param {string} webClientId
@@ -56,6 +69,9 @@ export async function signInWithNativeGoogle(webClientId) {
   }
 
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+
+  // Clear cached Google account selection so the Gmail account picker shows on every click
+  await GoogleSignin.signOut().catch(() => {});
 
   try {
     const response = await GoogleSignin.signIn();

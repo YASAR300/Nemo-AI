@@ -61,6 +61,15 @@ export function errorHandler(err, req, res, _next) {
   }
 
   if (err && typeof err === 'object' && err.name === 'MulterError') {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({
+        error: {
+          code: 'FILE_TOO_LARGE',
+          message: 'PDF exceeds the 10MB size limit. Please upload a smaller statement.',
+          details: { maxBytes: 10 * 1024 * 1024 },
+        },
+      });
+    }
     return res.status(400).json({
       error: {
         code: 'UPLOAD_ERROR',

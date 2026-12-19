@@ -8,10 +8,11 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
+        "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a",
+        "CMAKE_BUILD_PARALLEL_LEVEL": "1"
       },
       "android": {
-        "gradleCommand": ":app:assembleDebug --max-workers=2"
+        "gradleCommand": ":app:assembleDebug --max-workers=1"
       }
     },
     "preview": {
