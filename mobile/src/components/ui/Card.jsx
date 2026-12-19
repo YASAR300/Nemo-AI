@@ -37,40 +37,42 @@ export function Card({
   const cardShadow = shadows[elevation] || shadows.sm;
   const baseRadius = radius.lg;
 
-  const innerContent =
-    variant === 'glass' ? (
-      <BlurView
-        intensity={isDark ? 36 : 55}
-        tint={isDark ? 'dark' : 'light'}
-        style={[
-          styles.inner,
-          {
-            padding: resolvedPadding,
-            backgroundColor: colors.glass,
-            borderRadius: baseRadius,
-          },
-        ]}
-      >
-        {children}
-      </BlurView>
-    ) : variant === 'gradient' ? (
-      <LinearGradient
-        colors={gradientColors || colors.gradientHero}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.inner, { padding: resolvedPadding, borderRadius: baseRadius }]}
-      >
-        {children}
-      </LinearGradient>
-    ) : (
-      <View style={[styles.inner, { padding: resolvedPadding }]}>{children}</View>
-    );
+  const innerContent = (
+    <View style={[styles.clipInner, { borderRadius: Math.max(0, baseRadius - 1) }]}>
+      {variant === 'glass' ? (
+        <BlurView
+          intensity={isDark ? 36 : 55}
+          tint={isDark ? 'dark' : 'light'}
+          style={[
+            styles.inner,
+            {
+              padding: resolvedPadding,
+              backgroundColor: colors.glass,
+            },
+          ]}
+        >
+          {children}
+        </BlurView>
+      ) : variant === 'gradient' ? (
+        <LinearGradient
+          colors={gradientColors || colors.gradientHero}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.inner, { padding: resolvedPadding }]}
+        >
+          {children}
+        </LinearGradient>
+      ) : (
+        <View style={[styles.inner, { padding: resolvedPadding }]}>{children}</View>
+      )}
+    </View>
+  );
 
   const shellStyle = [
     styles.shell,
     {
       borderRadius: baseRadius,
-      backgroundColor: variant === 'solid' ? colors.surface : 'transparent',
+      backgroundColor: variant === 'solid' ? colors.surface : colors.surface,
       borderColor: variant === 'glass' ? colors.glassBorder : colors.border,
       borderWidth: 1,
     },
@@ -107,7 +109,9 @@ export function Card({
 }
 
 const styles = StyleSheet.create({
-  shell: {
+  shell: {},
+  clipInner: {
+    width: '100%',
     overflow: 'hidden',
   },
   inner: {

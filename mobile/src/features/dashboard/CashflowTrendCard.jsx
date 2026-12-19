@@ -7,6 +7,8 @@ import { formatCurrency } from '@/utils/currency';
 import { triggerHaptic } from '@/utils/haptics';
 import { BasisBadge } from './BasisBadge';
 
+const LIGHT_BLACK = '#22272B';
+
 /**
  * 6-month grouped Income vs Expense bar chart using react-native-gifted-charts.
  */
@@ -15,7 +17,7 @@ export const CashflowTrendCard = memo(function CashflowTrendCard({
   trend = [],
   onOpenLegend,
 }) {
-  const { colors, fonts, shadows } = useTheme();
+  const { colors, fonts } = useTheme();
   const [selectedIdx, setSelectedIdx] = useState(Math.max(0, trend.length - 1));
 
   const hasValues = trend.some((t) => Number(t.income || 0) > 0 || Number(t.expense || 0) > 0);
@@ -36,7 +38,7 @@ export const CashflowTrendCard = memo(function CashflowTrendCard({
         spacing: 4,
         labelWidth: 32,
         labelTextStyle: {
-          color: idx === selectedIdx ? colors.ink : colors.inkMuted,
+          color: idx === selectedIdx ? LIGHT_BLACK : colors.inkMuted,
           fontSize: 11,
           fontFamily: idx === selectedIdx ? fonts.bodyBold : fonts.bodyMedium,
         },
@@ -48,7 +50,7 @@ export const CashflowTrendCard = memo(function CashflowTrendCard({
       });
       list.push({
         value: Number(t.expense || 0),
-        frontColor: colors.ink,
+        frontColor: LIGHT_BLACK,
         onPress: () => {
           triggerHaptic('select');
           setSelectedIdx(idx);
@@ -56,22 +58,12 @@ export const CashflowTrendCard = memo(function CashflowTrendCard({
       });
     });
     return list;
-  }, [colors.brand, colors.ink, colors.inkMuted, fonts.bodyBold, fonts.bodyMedium, selectedIdx, trend]);
+  }, [colors.brand, colors.inkMuted, fonts.bodyBold, fonts.bodyMedium, selectedIdx, trend]);
 
   const activePoint = trend[selectedIdx] || trend[trend.length - 1];
 
   return (
-    <Card
-      variant="solid"
-      elevation="sm"
-      padding={18}
-      style={{
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-        ...shadows.sm,
-      }}
-    >
+    <Card variant="solid" elevation="sm" padding={18}>
       <View style={styles.headerRow}>
         <View>
           <Text variant="h3">6-month cashflow</Text>
@@ -92,17 +84,17 @@ export const CashflowTrendCard = memo(function CashflowTrendCard({
         <>
           {activePoint ? (
             <View style={[styles.callout, { backgroundColor: colors.surfaceMuted }]}>
-              <Text style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink }}>
+              <Text style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: LIGHT_BLACK }}>
                 {activePoint.label}:
               </Text>
-              <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.brandDark }}>
-                In {formatCurrency(activePoint.income, currency, { compact: true })}
+              <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.success }}>
+                In {formatCurrency(activePoint.income, { currency, compact: true })}
               </Text>
               <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.inkMuted }}>
                 ·
               </Text>
-              <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.ink }}>
-                Out {formatCurrency(activePoint.expense, currency, { compact: true })}
+              <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: LIGHT_BLACK }}>
+                Out {formatCurrency(activePoint.expense, { currency, compact: true })}
               </Text>
             </View>
           ) : null}
@@ -125,7 +117,13 @@ export const CashflowTrendCard = memo(function CashflowTrendCard({
               }}
               noOfSections={3}
               maxValue={maxVal}
-              formatYLabel={(v) => formatCurrency(Number(v || 0), currency, { compact: true })}
+              formatYLabel={(v) => {
+                const parsed = Number(String(v || 0).replace(/[^0-9.-]/g, ''));
+                return formatCurrency(Number.isFinite(parsed) ? parsed : 0, {
+                  currency,
+                  compact: true,
+                });
+              }}
               isAnimated
               animationDuration={500}
               height={138}
@@ -141,7 +139,7 @@ export const CashflowTrendCard = memo(function CashflowTrendCard({
               </Text>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.swatch, { backgroundColor: colors.ink }]} />
+              <View style={[styles.swatch, { backgroundColor: LIGHT_BLACK }]} />
               <Text variant="caption" color={colors.inkMuted}>
                 Money out
               </Text>
@@ -160,7 +158,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   emptyBox: {
-    paddingVertical: 26,
+    paddingVertical: 24,
     paddingHorizontal: 10,
   },
   callout: {

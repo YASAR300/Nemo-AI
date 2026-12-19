@@ -1,14 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { FileUp, Mic } from 'lucide-react-native';
 import { MotiView } from 'moti';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
-import Animated, {
-  runOnJS,
-  useAnimatedScrollHandler,
-  useSharedValue,
-} from 'react-native-reanimated';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dashboardApi, queryKeys } from '@/api';
 import { Nemo, NemoEmptyState } from '@/components/nemo';
@@ -44,25 +39,16 @@ export default function DashboardHomeScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
 
-  const setTabBarVisible = useTabBarStore((s) => s.setTabBarVisible);
   const setHasNewInsight = useTabBarStore((s) => s.setHasNewInsight);
   const setInsightPrompt = useTabBarStore((s) => s.setInsightPrompt);
 
   const [month, setMonth] = useState(getCurrentMonthKey);
   const legendSheetRef = useRef(null);
-  const lastY = useSharedValue(0);
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: queryKeys.dashboard.month(month),
     queryFn: () => dashboardApi.getDashboard(month),
   });
-
-  useFocusEffect(
-    useCallback(() => {
-      setTabBarVisible(true);
-      return () => setTabBarVisible(true);
-    }, [setTabBarVisible])
-  );
 
   useEffect(() => {
     const hasAlertOrWarning = Boolean(
@@ -70,21 +56,6 @@ export default function DashboardHomeScreen() {
     );
     setHasNewInsight(hasAlertOrWarning);
   }, [data?.insights, setHasNewInsight]);
-
-  const onScroll = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      const y = event.contentOffset.y;
-      const dy = y - lastY.value;
-      if (y <= 48) {
-        runOnJS(setTabBarVisible)(true);
-      } else if (dy > 14 && y > 110) {
-        runOnJS(setTabBarVisible)(false);
-      } else if (dy < -12) {
-        runOnJS(setTabBarVisible)(true);
-      }
-      lastY.value = y;
-    },
-  });
 
   const openLegend = useCallback(() => {
     legendSheetRef.current?.present();
@@ -151,15 +122,13 @@ export default function DashboardHomeScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <Animated.ScrollView
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+      <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
           {
             paddingTop: Math.max(insets.top, 12) + 8,
-            paddingBottom: FLOATING_TAB_BAR_CLEARANCE + 20,
+            paddingBottom: FLOATING_TAB_BAR_CLEARANCE + 22,
             paddingHorizontal: spacing.lg,
           },
         ]}
@@ -168,14 +137,14 @@ export default function DashboardHomeScreen() {
             refreshing={isRefetching && !isLoading}
             onRefresh={() => refetch()}
             tintColor={colors.brand}
-            colors={[colors.brand, colors.brandDark]}
+            colors={[colors.brand, '#22272B']}
           />
         }
       >
         <View style={styles.innerMax}>
           {isRefetching && !isLoading ? (
             <MotiView
-              from={{ opacity: 0, translateY: -8 }}
+              from={{ opacity: 0, translateY: -6 }}
               animate={{ opacity: 1, translateY: 0 }}
               style={[
                 styles.refreshBanner,
@@ -216,12 +185,7 @@ export default function DashboardHomeScreen() {
               </DashboardBlockBoundary>
 
               {!data.hasAnyData ? (
-                <Card
-                  variant="solid"
-                  elevation="sm"
-                  padding={20}
-                  style={{ borderWidth: 1, borderColor: colors.border }}
-                >
+                <Card variant="solid" elevation="sm" padding={20}>
                   <NemoEmptyState
                     expression="wave"
                     title="Ready to map your money"
@@ -236,7 +200,7 @@ export default function DashboardHomeScreen() {
                   <Button
                     title="Talk to Nemo"
                     variant="secondary"
-                    leftIcon={<Mic size={17} color={colors.brandDark} />}
+                    leftIcon={<Mic size={17} color="#22272B" />}
                     onPress={() => router.push('/(onboarding)/voice')}
                     style={{ marginTop: spacing.sm }}
                   />
@@ -245,9 +209,9 @@ export default function DashboardHomeScreen() {
                 <>
                   <DashboardBlockBoundary title="Nemo assistant" onRetry={() => refetch()}>
                     <MotiView
-                      from={{ opacity: 0, translateY: 12 }}
+                      from={{ opacity: 0, translateY: 10 }}
                       animate={{ opacity: 1, translateY: 0 }}
-                      transition={{ type: 'timing', duration: 260, delay: 40 }}
+                      transition={{ type: 'timing', duration: 240, delay: 30 }}
                     >
                       <NemoInsightCard
                         insights={data.insights}
@@ -259,9 +223,9 @@ export default function DashboardHomeScreen() {
 
                   <DashboardBlockBoundary title="Safe to spend" onRetry={() => refetch()}>
                     <MotiView
-                      from={{ opacity: 0, translateY: 14 }}
+                      from={{ opacity: 0, translateY: 12 }}
                       animate={{ opacity: 1, translateY: 0 }}
-                      transition={{ type: 'timing', duration: 280, delay: 80 }}
+                      transition={{ type: 'timing', duration: 260, delay: 60 }}
                     >
                       <SafeToSpendHero
                         currency={data.currency}
@@ -278,9 +242,9 @@ export default function DashboardHomeScreen() {
 
                   <DashboardBlockBoundary title="Cashflow stats" onRetry={() => refetch()}>
                     <MotiView
-                      from={{ opacity: 0, translateY: 14 }}
+                      from={{ opacity: 0, translateY: 12 }}
                       animate={{ opacity: 1, translateY: 0 }}
-                      transition={{ type: 'timing', duration: 280, delay: 120 }}
+                      transition={{ type: 'timing', duration: 260, delay: 90 }}
                     >
                       <StatTrioRow
                         currency={data.currency}
@@ -294,33 +258,21 @@ export default function DashboardHomeScreen() {
                   </DashboardBlockBoundary>
 
                   <DashboardBlockBoundary title="Spending breakdown" onRetry={() => refetch()}>
-                    <MotiView
-                      from={{ opacity: 0, translateY: 16 }}
-                      animate={{ opacity: 1, translateY: 0 }}
-                      transition={{ type: 'timing', duration: 300, delay: 160 }}
-                    >
-                      <SpendingDonutCard
-                        currency={data.currency}
-                        categoryBreakdown={data.categoryBreakdown}
-                        totalSpent={data.expenses?.spent?.amount || 0}
-                        onOpenLegend={openLegend}
-                      />
-                    </MotiView>
+                    <SpendingDonutCard
+                      currency={data.currency}
+                      categoryBreakdown={data.categoryBreakdown}
+                      totalSpent={data.expenses?.spent?.amount || 0}
+                      onOpenLegend={openLegend}
+                    />
                   </DashboardBlockBoundary>
 
                   <DashboardBlockBoundary title="Monthly budgets" onRetry={() => refetch()}>
-                    <MotiView
-                      from={{ opacity: 0, translateY: 16 }}
-                      animate={{ opacity: 1, translateY: 0 }}
-                      transition={{ type: 'timing', duration: 300, delay: 200 }}
-                    >
-                      <BudgetCarousel
-                        currency={data.currency}
-                        budget={data.budget}
-                        onPressSeePlan={() => router.navigate('/(tabs)/plan')}
-                        onOpenLegend={openLegend}
-                      />
-                    </MotiView>
+                    <BudgetCarousel
+                      currency={data.currency}
+                      budget={data.budget}
+                      onPressSeePlan={() => router.navigate('/(tabs)/plan')}
+                      onOpenLegend={openLegend}
+                    />
                   </DashboardBlockBoundary>
 
                   <DashboardBlockBoundary title="Savings goals" onRetry={() => refetch()}>
@@ -359,7 +311,7 @@ export default function DashboardHomeScreen() {
             </View>
           ) : null}
         </View>
-      </Animated.ScrollView>
+      </ScrollView>
 
       <BasisLegendSheet sheetRef={legendSheetRef} />
     </View>

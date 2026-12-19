@@ -22,19 +22,16 @@ const RADIUS = 68;
 const STROKE_BASE = 22;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-function DonutSlice({
-  seg,
-  index,
-  isSelected,
-  sweep,
-  onSelect,
-}) {
+function DonutSlice({ seg, index, isSelected, sweep, onSelect }) {
+  const targetVisible = Math.max(0, seg.arcLen - (seg.arcLen > 8 ? 3 : 0));
   const animatedProps = useAnimatedProps(() => {
-    const visibleLength = Math.max(0, seg.arcLen * sweep.value - (seg.arcLen > 8 ? 3 : 0));
+    const visibleLength = targetVisible * sweep.value;
     return {
-      strokeDasharray: `${visibleLength} ${CIRCUMFERENCE}`,
+      strokeDashoffset: CIRCUMFERENCE - visibleLength,
     };
-  }, [seg.arcLen]);
+  }, [targetVisible]);
+
+  const rotationDeg = -90 + (seg.startOffset / CIRCUMFERENCE) * 360;
 
   return (
     <AnimatedCircle
@@ -45,9 +42,11 @@ function DonutSlice({
       stroke={seg.color}
       strokeWidth={isSelected ? STROKE_BASE + 7 : STROKE_BASE}
       strokeLinecap="round"
-      strokeDashoffset={-seg.startOffset}
+      strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
       animatedProps={animatedProps}
       opacity={isSelected ? 1 : 0.88}
+      rotation={rotationDeg}
+      origin={`${CENTER}, ${CENTER}`}
       onPress={() => onSelect(index)}
     />
   );
@@ -62,7 +61,7 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
   totalSpent = 0,
   onOpenLegend,
 }) {
-  const { colors, fonts, shadows, spacing } = useTheme();
+  const { colors, fonts, spacing } = useTheme();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const sweep = useSharedValue(0);
 
@@ -89,7 +88,7 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
   useEffect(() => {
     setSelectedIndex(0);
     sweep.value = 0;
-    sweep.value = withTiming(1, { duration: 750, easing: Easing.out(Easing.cubic) });
+    sweep.value = withTiming(1, { duration: 720, easing: Easing.out(Easing.cubic) });
   }, [totalSpent, categoryBreakdown.length, sweep]);
 
   const totalForArcs = merged.reduce((sum, item) => sum + Number(item.amount || 0), 0) || 1;
@@ -116,17 +115,7 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
   };
 
   return (
-    <Card
-      variant="solid"
-      elevation="sm"
-      padding={18}
-      style={{
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-        ...shadows.sm,
-      }}
-    >
+    <Card variant="solid" elevation="sm" padding={18}>
       <View style={styles.headerRow}>
         <View>
           <Text variant="h3">Spending breakdown</Text>
@@ -155,7 +144,7 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
                 stroke={colors.surfaceMuted}
                 strokeWidth={STROKE_BASE}
               />
-              <G rotation={-90} origin={`${CENTER}, ${CENTER}`}>
+              <G>
                 {segments.map((seg, idx) => (
                   <DonutSlice
                     key={seg.categoryId || seg.slug || String(idx)}
@@ -188,18 +177,18 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
                 style={{
                   fontFamily: fonts.displayBold,
                   fontSize: 18,
-                  color: colors.ink,
+                  color: '#16191D',
                   fontVariant: ['tabular-nums'],
                   marginTop: 2,
                 }}
               >
-                {formatCurrency(activeSeg?.amount || 0, currency, { compact: true })}
+                {formatCurrency(activeSeg?.amount || 0, { currency, compact: true })}
               </Text>
               <Text
                 style={{
                   fontFamily: fonts.bodyBold,
                   fontSize: 11.5,
-                  color: activeSeg?.color || colors.brandDark,
+                  color: activeSeg?.color || '#22272B',
                   marginTop: 1,
                 }}
               >
@@ -229,7 +218,10 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
                 >
                   <CategoryIcon slug={seg.slug} color={seg.color} size={34} />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="label" numberOfLines={1}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ fontFamily: fonts.bodySemiBold, fontSize: 13.5, color: colors.ink }}
+                    >
                       {seg.name}
                     </Text>
                     <View style={styles.subMetaRow}>
@@ -253,11 +245,11 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
                     style={{
                       fontFamily: fonts.bodyBold,
                       fontSize: 14,
-                      color: colors.ink,
+                      color: '#16191D',
                       fontVariant: ['tabular-nums'],
                     }}
                   >
-                    {formatCurrency(seg.amount, currency)}
+                    {formatCurrency(seg.amount, { currency })}
                   </Text>
                 </Pressable>
               );
@@ -276,8 +268,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   emptyBox: {
-    paddingVertical: 28,
-    paddingHorizontal: 12,
+    paddingVertical: 24,
+    paddingHorizontal: 10,
   },
   donutStage: {
     alignItems: 'center',

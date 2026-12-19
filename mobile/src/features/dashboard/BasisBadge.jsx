@@ -16,13 +16,13 @@ export function BasisBadge({
   const { colors, fonts } = useTheme();
   const isActual = basis === 'actual';
 
-  const actualBg = inverted ? 'rgba(232, 247, 239, 0.2)' : colors.brandSoft;
-  const actualFg = inverted ? colors.brandSoft : colors.brandDark;
-  const actualDot = inverted ? colors.accent : colors.brand;
+  const actualBg = inverted ? 'rgba(63, 166, 107, 0.22)' : colors.brandSoft;
+  const actualFg = inverted ? '#E8F7EF' : colors.brandDark;
+  const actualDot = inverted ? '#5EE396' : colors.brand;
 
   const estBg = inverted ? 'rgba(255, 255, 255, 0.08)' : colors.surfaceMuted;
-  const estBorder = inverted ? 'rgba(255, 255, 255, 0.36)' : colors.border;
-  const estFg = inverted ? 'rgba(255, 255, 255, 0.88)' : colors.inkMuted;
+  const estBorder = inverted ? 'rgba(255, 255, 255, 0.34)' : colors.border;
+  const estFg = inverted ? 'rgba(255, 255, 255, 0.9)' : colors.inkMuted;
 
   const content = (
     <View

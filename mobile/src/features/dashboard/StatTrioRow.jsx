@@ -9,8 +9,8 @@ import { BasisBadge } from './BasisBadge';
 
 function MiniSparkline({ values = [], color }) {
   const safeVals = values.length >= 2 ? values : [0, 0, 0];
-  const width = 58;
-  const height = 20;
+  const width = 42;
+  const height = 18;
   const min = Math.min(...safeVals);
   const max = Math.max(...safeVals);
   const span = max - min || 1;
@@ -38,7 +38,7 @@ function MiniSparkline({ values = [], color }) {
 }
 
 /**
- * Income / Expenses / Savings stat trio with mini SVG sparklines and Actual/Estimate markers.
+ * Income / Expenses / Savings stat trio with sparklines and unclipped BasisBadges.
  */
 export const StatTrioRow = memo(function StatTrioRow({
   currency = 'INR',
@@ -48,7 +48,7 @@ export const StatTrioRow = memo(function StatTrioRow({
   trend = [],
   onOpenLegend,
 }) {
-  const { colors, fonts, shadows } = useTheme();
+  const { colors, fonts } = useTheme();
 
   const received = Number(income?.received?.amount || 0);
   const expected = Number(income?.expected?.amount || 0);
@@ -68,8 +68,15 @@ export const StatTrioRow = memo(function StatTrioRow({
     {
       key: 'income',
       label: 'Income',
-      value: formatCurrency(incomeDisplay, currency, { compact: true }),
-      sub: received > 0 && expected > 0 ? `Est ${formatCurrency(expected, currency, { compact: true })}` : 'Monthly in',
+      value: formatCurrency(incomeDisplay, {
+        currency,
+        compact: Math.abs(incomeDisplay) >= 100000,
+        decimals: 0,
+      }),
+      sub:
+        received > 0 && expected > 0
+          ? `Est ${formatCurrency(expected, { currency, compact: true })}`
+          : 'Monthly in',
       basis: incomeBasis,
       color: colors.success,
       softBg: colors.brandSoft,
@@ -79,8 +86,15 @@ export const StatTrioRow = memo(function StatTrioRow({
     {
       key: 'expenses',
       label: 'Expenses',
-      value: formatCurrency(spent, currency, { compact: true }),
-      sub: upcoming > 0 ? `+${formatCurrency(upcoming, currency, { compact: true })} due` : 'Spent so far',
+      value: formatCurrency(spent, {
+        currency,
+        compact: Math.abs(spent) >= 100000,
+        decimals: 0,
+      }),
+      sub:
+        upcoming > 0
+          ? `+${formatCurrency(upcoming, { currency, compact: true })} due`
+          : 'Spent so far',
       basis: expenses?.spent?.basis || 'actual',
       color: colors.danger,
       softBg: colors.dangerSoft,
@@ -90,10 +104,14 @@ export const StatTrioRow = memo(function StatTrioRow({
     {
       key: 'savings',
       label: 'Saved',
-      value: formatCurrency(monthSaved, currency, { compact: true }),
+      value: formatCurrency(monthSaved, {
+        currency,
+        compact: Math.abs(monthSaved) >= 100000,
+        decimals: 0,
+      }),
       sub: `${savingsRate >= 0 ? savingsRate : 0}% rate`,
       basis: savings?.thisMonthSaved?.basis || 'estimate',
-      color: colors.brandDark,
+      color: '#22272B',
       softBg: colors.surfaceMuted,
       Icon: PiggyBank,
       spark: savingsSpark,
@@ -110,27 +128,23 @@ export const StatTrioRow = memo(function StatTrioRow({
             variant="solid"
             elevation="sm"
             padding={11}
-            style={[
-              styles.card,
-              {
-                borderColor: colors.border,
-                borderWidth: 1,
-                backgroundColor: colors.surface,
-                ...shadows.sm,
-              },
-            ]}
+            style={styles.card}
           >
             <View style={styles.topLine}>
               <View style={[styles.iconPill, { backgroundColor: c.softBg }]}>
                 <Icon size={13} color={c.color} strokeWidth={2.3} />
               </View>
-              <BasisBadge basis={c.basis} compact onPress={onOpenLegend} />
+              <MiniSparkline values={c.spark} color={c.color} />
             </View>
 
             <Text
-              variant="caption"
-              color={colors.inkMuted}
-              style={{ marginTop: 8, fontFamily: fonts.bodyMedium }}
+              numberOfLines={1}
+              style={{
+                fontFamily: fonts.bodyMedium,
+                fontSize: 12,
+                color: colors.inkMuted,
+                marginTop: 9,
+              }}
             >
               {c.label}
             </Text>
@@ -138,10 +152,11 @@ export const StatTrioRow = memo(function StatTrioRow({
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
+              minimumFontScale={0.75}
               style={{
                 fontFamily: fonts.displaySemiBold,
-                fontSize: 17,
-                color: colors.ink,
+                fontSize: 16.5,
+                color: '#16191D',
                 fontVariant: ['tabular-nums'],
                 marginTop: 2,
               }}
@@ -151,6 +166,8 @@ export const StatTrioRow = memo(function StatTrioRow({
 
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={{
                 fontFamily: fonts.bodyMedium,
                 fontSize: 10.5,
@@ -161,8 +178,8 @@ export const StatTrioRow = memo(function StatTrioRow({
               {c.sub}
             </Text>
 
-            <View style={styles.sparkWrap}>
-              <MiniSparkline values={c.spark} color={c.color} />
+            <View style={styles.basisRow}>
+              <BasisBadge basis={c.basis} compact onPress={onOpenLegend} />
             </View>
           </Card>
         );
@@ -179,9 +196,6 @@ const styles = StyleSheet.create({
   card: {
     flex: 1,
     minWidth: 0,
-    borderRadius: 18,
-    paddingHorizontal: 10,
-    paddingVertical: 11,
   },
   topLine: {
     flexDirection: 'row',
@@ -196,8 +210,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sparkWrap: {
-    marginTop: 6,
+  basisRow: {
+    marginTop: 9,
     alignItems: 'flex-start',
   },
 });

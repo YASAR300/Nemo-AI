@@ -83,7 +83,6 @@ export const DashboardHeader = memo(function DashboardHeader({
           <Animated.View
             key={month}
             entering={FadeIn.duration(180)}
-            exiting={FadeOut.duration(120)}
             style={styles.monthLabelWrap}
           >
             <Text

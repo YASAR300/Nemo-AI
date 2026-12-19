@@ -72,8 +72,12 @@ function formatCompactIndian(amount, symbol, showSign) {
  * @param {number} [options.decimals]
  * @returns {string}
  */
-export function formatCurrency(rawAmount, options = {}) {
-  const { currency = 'INR', compact = false, showSign = false, decimals } = options;
+export function formatCurrency(rawAmount, optionsOrCurrency = {}, maybeOptions = {}) {
+  const opts =
+    typeof optionsOrCurrency === 'string'
+      ? { ...maybeOptions, currency: optionsOrCurrency }
+      : optionsOrCurrency || {};
+  const { currency = 'INR', compact = false, showSign = false, decimals } = opts;
   const code = String(currency || 'INR').toUpperCase();
   const numeric = typeof rawAmount === 'string' ? Number(rawAmount.replace(/,/g, '')) : Number(rawAmount);
   const amount = Number.isFinite(numeric) ? numeric : 0;

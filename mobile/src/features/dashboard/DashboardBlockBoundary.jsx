@@ -54,7 +54,7 @@ function FallbackCard({ title, onRetry }) {
           <AlertTriangle size={18} color={colors.warning} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="label">{title}</Text>
+          <Text style={{ fontWeight: '700', fontSize: 14, color: colors.ink }}>{title}</Text>
           <Text variant="caption" color={colors.inkMuted}>
             This card hit a snag while rendering.
           </Text>

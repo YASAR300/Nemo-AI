@@ -7,6 +7,8 @@ import { formatCurrency } from '@/utils/currency';
 import { triggerHaptic } from '@/utils/haptics';
 import { BasisBadge } from './BasisBadge';
 
+const LIGHT_BLACK = '#22272B';
+
 /**
  * Horizontal carousel of category budget progress cards (green <75%, amber 75-100%, red >100%).
  */
@@ -16,7 +18,7 @@ export const BudgetCarousel = memo(function BudgetCarousel({
   onPressSeePlan,
   onOpenLegend,
 }) {
-  const { colors, fonts, shadows } = useTheme();
+  const { colors, fonts } = useTheme();
   const categories = budget?.categories || [];
   const totalAllocated = Number(budget?.total?.amount || 0);
   const totalSpent = Number(budget?.spent?.amount || 0);
@@ -36,26 +38,22 @@ export const BudgetCarousel = memo(function BudgetCarousel({
           hitSlop={8}
           style={styles.linkBtn}
         >
-          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: colors.brandDark }}>
+          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: LIGHT_BLACK }}>
             Plan
           </Text>
-          <ChevronRight size={14} color={colors.brandDark} />
+          <ChevronRight size={14} color={LIGHT_BLACK} />
         </Pressable>
       </View>
 
       {totalAllocated > 0 ? (
         <Text variant="caption" color={colors.inkMuted} style={{ marginTop: 2, marginBottom: 10 }}>
-          {formatCurrency(totalSpent, currency)} spent of {formatCurrency(totalAllocated, currency)} cap
+          {formatCurrency(totalSpent, { currency })} spent of{' '}
+          {formatCurrency(totalAllocated, { currency })} cap
         </Text>
       ) : null}
 
       {categories.length === 0 ? (
-        <Card
-          variant="solid"
-          elevation="none"
-          padding={14}
-          style={{ borderColor: colors.border, backgroundColor: colors.surface }}
-        >
+        <Card variant="solid" elevation="none" padding={14}>
           <Text variant="bodySmall" color={colors.inkMuted}>
             No category limits configured yet. Open Plan to customize monthly limits.
           </Text>
@@ -85,22 +83,22 @@ export const BudgetCarousel = memo(function BudgetCarousel({
                 variant="solid"
                 elevation="sm"
                 padding={14}
-                style={[
-                  styles.card,
-                  {
-                    borderColor: colors.border,
-                    borderWidth: 1,
-                    backgroundColor: colors.surface,
-                    ...shadows.sm,
-                  },
-                ]}
+                style={styles.card}
               >
                 <View style={styles.cardTop}>
                   <CategoryIcon slug={cat.slug} color={cat.color} size={36} />
                   <Badge label={statusText} tone={statusTone} />
                 </View>
 
-                <Text variant="label" numberOfLines={1} style={{ marginTop: 10 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: fonts.bodyBold,
+                    fontSize: 13.5,
+                    color: '#16191D',
+                    marginTop: 10,
+                  }}
+                >
                   {cat.name}
                 </Text>
 
@@ -109,14 +107,14 @@ export const BudgetCarousel = memo(function BudgetCarousel({
                     style={{
                       fontFamily: fonts.bodyBold,
                       fontSize: 15,
-                      color: colors.ink,
+                      color: '#16191D',
                       fontVariant: ['tabular-nums'],
                     }}
                   >
-                    {formatCurrency(cat.spent, currency, { compact: true })}
+                    {formatCurrency(cat.spent, { currency, compact: true })}
                   </Text>
                   <Text variant="caption" color={colors.inkMuted}>
-                    / {formatCurrency(cat.allocated, currency, { compact: true })}
+                    / {formatCurrency(cat.allocated, { currency, compact: true })}
                   </Text>
                 </View>
 
@@ -137,8 +135,8 @@ export const BudgetCarousel = memo(function BudgetCarousel({
                   }}
                 >
                   {cat.remaining < 0
-                    ? `${formatCurrency(Math.abs(cat.remaining), currency)} over`
-                    : `${formatCurrency(cat.remaining, currency)} left`}
+                    ? `${formatCurrency(Math.abs(cat.remaining), { currency })} over`
+                    : `${formatCurrency(cat.remaining, { currency })} left`}
                 </Text>
               </Card>
             );
@@ -172,7 +170,6 @@ const styles = StyleSheet.create({
   },
   card: {
     width: 184,
-    borderRadius: 20,
   },
   cardTop: {
     flexDirection: 'row',

@@ -1,18 +1,20 @@
 import { ArrowUpRight } from 'lucide-react-native';
 import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Nemo } from '@/components/nemo';
 import { Card, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
+
+const LIGHT_BLACK = '#22272B';
 
 /**
  * Living Nemo card cycling through top insights; expression reflects financial health.
  * Tapping navigates straight to Nemo AI chat pre-seeded with the active insight.
  */
 export const NemoInsightCard = memo(function NemoInsightCard({ insights = [], safeToSpend = 0, onAskInsight }) {
-  const { colors, fonts, shadows } = useTheme();
+  const { colors, fonts } = useTheme();
   const topInsights = insights.slice(0, 4);
   const [idx, setIdx] = useState(0);
 
@@ -44,7 +46,7 @@ export const NemoInsightCard = memo(function NemoInsightCard({ insights = [], sa
         ? colors.warning
         : active.severity === 'positive'
           ? colors.brand
-          : colors.brandDark;
+          : LIGHT_BLACK;
 
   const mood =
     active.nemoExpression === 'worried'
@@ -62,22 +64,12 @@ export const NemoInsightCard = memo(function NemoInsightCard({ insights = [], sa
       accessibilityRole="button"
       accessibilityLabel={`Nemo insight: ${active.title}. Tap to ask Nemo.`}
     >
-      <Card
-        variant="solid"
-        elevation="sm"
-        padding={14}
-        style={{
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.surface,
-          ...shadows.sm,
-        }}
-      >
+      <Card variant="solid" elevation="sm" padding={14}>
         <View style={styles.row}>
           <View style={[styles.nemoWrap, { backgroundColor: colors.brandSoft }]}>
             <Nemo
               expression={active.nemoExpression || 'happy'}
-              size={64}
+              size={60}
               mood={mood}
               showShadow={false}
               interactive={false}
@@ -85,65 +77,71 @@ export const NemoInsightCard = memo(function NemoInsightCard({ insights = [], sa
           </View>
 
           <View style={styles.bubbleCol}>
-            <Animated.View
-              key={active.id || String(idx)}
-              entering={FadeInDown.duration(220)}
-              exiting={FadeOutUp.duration(160)}
-            >
+            <Animated.View key={active.id || String(idx)} entering={FadeInDown.duration(220)}>
               <View style={styles.titleRow}>
                 <View style={[styles.toneDot, { backgroundColor: severityTone }]} />
                 <Text
-                  variant="label"
                   numberOfLines={1}
-                  style={{ flex: 1, fontFamily: fonts.bodyBold, color: colors.ink }}
+                  style={{
+                    flex: 1,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: 13.5,
+                    color: LIGHT_BLACK,
+                  }}
                 >
                   {active.title}
                 </Text>
-                <ArrowUpRight size={15} color={colors.brandDark} />
+                <View style={[styles.arrowPill, { backgroundColor: colors.surfaceMuted }]}>
+                  <ArrowUpRight size={13} color={LIGHT_BLACK} />
+                </View>
               </View>
 
               <Text
                 variant="bodySmall"
                 color={colors.inkMuted}
-                numberOfLines={2}
-                style={{ marginTop: 3, lineHeight: 18 }}
+                numberOfLines={3}
+                style={{ marginTop: 4, lineHeight: 18.5 }}
               >
                 {active.body}
               </Text>
             </Animated.View>
 
-            {topInsights.length > 1 ? (
-              <View style={styles.dotsRow}>
-                {topInsights.map((item, i) => (
-                  <Pressable
-                    key={item.id || String(i)}
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      triggerHaptic('select');
-                      setIdx(i);
-                    }}
-                    hitSlop={6}
-                    style={[
-                      styles.dot,
-                      {
-                        width: i === idx ? 16 : 6,
-                        backgroundColor: i === idx ? colors.brandDark : colors.border,
-                      },
-                    ]}
-                  />
-                ))}
-                <Text
-                  style={{
-                    fontFamily: fonts.bodyMedium,
-                    fontSize: 10.5,
-                    color: colors.brandDark,
-                    marginLeft: 'auto',
-                  }}
-                >
-                  Tap to chat
-                </Text>
-              </View>
-            ) : null}
+            <View style={styles.footerRow}>
+              {topInsights.length > 1 ? (
+                <View style={styles.dotsRow}>
+                  {topInsights.map((item, i) => (
+                    <Pressable
+                      key={item.id || String(i)}
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        triggerHaptic('select');
+                        setIdx(i);
+                      }}
+                      hitSlop={6}
+                      style={[
+                        styles.dot,
+                        {
+                          width: i === idx ? 16 : 6,
+                          backgroundColor: i === idx ? LIGHT_BLACK : colors.border,
+                        },
+                      ]}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <View />
+              )}
+
+              <Text
+                style={{
+                  fontFamily: fonts.bodySemiBold,
+                  fontSize: 11,
+                  color: LIGHT_BLACK,
+                }}
+              >
+                Tap to ask Nemo →
+              </Text>
+            </View>
           </View>
         </View>
       </Card>
@@ -158,9 +156,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   nemoWrap: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
+    width: 64,
+    height: 64,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -179,11 +177,23 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 4,
   },
+  arrowPill: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
   dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginTop: 8,
   },
   dot: {
     height: 5,

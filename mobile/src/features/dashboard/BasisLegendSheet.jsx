@@ -22,7 +22,7 @@ export function BasisLegendSheet({ sheetRef }) {
             <BasisBadge basis="actual" />
             <CheckCircle2 size={16} color={colors.brandDark} />
           </View>
-          <Text variant="label" style={{ marginTop: 8 }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: colors.ink, marginTop: 8 }}>
             Confirmed transactions
           </Text>
           <Text variant="bodySmall" color={colors.inkMuted} style={{ marginTop: 3 }}>
@@ -44,7 +44,7 @@ export function BasisLegendSheet({ sheetRef }) {
             <BasisBadge basis="estimate" />
             <Sparkles size={16} color={colors.inkMuted} />
           </View>
-          <Text variant="label" style={{ marginTop: 8 }}>
+          <Text style={{ fontFamily: 'PlusJakartaSans_700Bold', fontSize: 14, color: colors.ink, marginTop: 8 }}>
             Projected from your profile
           </Text>
           <Text variant="bodySmall" color={colors.inkMuted} style={{ marginTop: 3 }}>

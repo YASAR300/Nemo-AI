@@ -6,6 +6,8 @@ import { useTheme } from '@/theme';
 import { formatCurrency } from '@/utils/currency';
 import { triggerHaptic } from '@/utils/haptics';
 
+const LIGHT_BLACK = '#22272B';
+
 /**
  * Horizontal goals strip with animated SVG ProgressRings.
  */
@@ -14,7 +16,7 @@ export const GoalsCarousel = memo(function GoalsCarousel({
   goals = [],
   onPressSeePlan,
 }) {
-  const { colors, fonts, shadows } = useTheme();
+  const { colors, fonts } = useTheme();
 
   if (!goals.length) return null;
 
@@ -30,10 +32,10 @@ export const GoalsCarousel = memo(function GoalsCarousel({
           hitSlop={8}
           style={styles.linkBtn}
         >
-          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: colors.brandDark }}>
+          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: LIGHT_BLACK }}>
             Manage
           </Text>
-          <ChevronRight size={14} color={colors.brandDark} />
+          <ChevronRight size={14} color={LIGHT_BLACK} />
         </Pressable>
       </View>
 
@@ -46,21 +48,7 @@ export const GoalsCarousel = memo(function GoalsCarousel({
           const pct = Math.round(Number(g.progress || 0) * 100);
           const ringColor = g.color || colors.brand;
           return (
-            <Card
-              key={g.id}
-              variant="solid"
-              elevation="sm"
-              padding={14}
-              style={[
-                styles.card,
-                {
-                  borderColor: colors.border,
-                  borderWidth: 1,
-                  backgroundColor: colors.surface,
-                  ...shadows.sm,
-                },
-              ]}
-            >
+            <Card key={g.id} variant="solid" elevation="sm" padding={14} style={styles.card}>
               <View style={styles.row}>
                 <ProgressRing
                   progress={g.progress}
@@ -72,7 +60,7 @@ export const GoalsCarousel = memo(function GoalsCarousel({
                     style={{
                       fontFamily: fonts.bodyBold,
                       fontSize: 12,
-                      color: colors.ink,
+                      color: '#16191D',
                     }}
                   >
                     {pct}%
@@ -82,7 +70,10 @@ export const GoalsCarousel = memo(function GoalsCarousel({
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={styles.titleRow}>
                     <Target size={13} color={ringColor} />
-                    <Text variant="label" numberOfLines={1} style={{ flex: 1 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{ flex: 1, fontFamily: fonts.bodyBold, fontSize: 13.5, color: '#16191D' }}
+                    >
                       {g.name}
                     </Text>
                   </View>
@@ -91,15 +82,15 @@ export const GoalsCarousel = memo(function GoalsCarousel({
                     style={{
                       fontFamily: fonts.bodyBold,
                       fontSize: 14.5,
-                      color: colors.ink,
+                      color: '#16191D',
                       fontVariant: ['tabular-nums'],
                       marginTop: 4,
                     }}
                   >
-                    {formatCurrency(g.currentAmount, currency, { compact: true })}
+                    {formatCurrency(g.currentAmount, { currency, compact: true })}
                   </Text>
                   <Text variant="caption" color={colors.inkMuted} numberOfLines={1}>
-                    of {formatCurrency(g.targetAmount, currency, { compact: true })}
+                    of {formatCurrency(g.targetAmount, { currency, compact: true })}
                     {g.targetDate ? ` · ${g.targetDate.slice(0, 7)}` : ''}
                   </Text>
                 </View>
@@ -131,7 +122,6 @@ const styles = StyleSheet.create({
   },
   card: {
     width: 224,
-    borderRadius: 20,
   },
   row: {
     flexDirection: 'row',

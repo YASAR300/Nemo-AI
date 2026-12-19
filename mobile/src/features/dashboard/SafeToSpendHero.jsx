@@ -19,7 +19,8 @@ import { triggerHaptic } from '@/utils/haptics';
 import { BasisBadge } from './BasisBadge';
 
 /**
- * Hero card showing Safe-to-Spend, per-day allowance, days left, and segmented cashflow bar.
+ * Hero card in Nemo's signature light-black palette showing Safe-to-Spend,
+ * per-day allowance, days left, and segmented cashflow bar.
  */
 export const SafeToSpendHero = memo(function SafeToSpendHero({
   currency = 'INR',
@@ -31,7 +32,7 @@ export const SafeToSpendHero = memo(function SafeToSpendHero({
   daysLeft = 0,
   onOpenLegend,
 }) {
-  const { colors, fonts, radius, shadows } = useTheme();
+  const { colors, fonts, radius } = useTheme();
   const reducedMotion = useReducedMotion();
 
   const drift = useSharedValue(0);
@@ -51,7 +52,7 @@ export const SafeToSpendHero = memo(function SafeToSpendHero({
   const blob2Center = useDerivedValue(() => vec(42 - drift.value * 14, 155 + drift.value * 12));
 
   const safeAmount = Number(safeToSpend?.amount || 0);
-  const perDayAmount = Number(safeToSpendPerDay?.amount || 0);
+  const perDayAmount = Math.round(Number(safeToSpendPerDay?.amount || 0));
   const basis = safeToSpend?.basis || 'estimate';
 
   const received = Number(income?.received?.amount || 0);
@@ -70,140 +71,153 @@ export const SafeToSpendHero = memo(function SafeToSpendHero({
   const isNegative = safeAmount < 0;
 
   return (
-    <View style={[styles.shell, { borderRadius: radius.lg, ...shadows.lg }]}>
-      <LinearGradient
-        colors={['#12372A', '#1B4B3A', '#102F24']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.gradient, { borderRadius: radius.lg }]}
-      >
-        {/* Lightweight Skia ambient glow blobs */}
-        <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Circle c={blob1Center} r={108}>
-            <RadialGradient
-              c={blob1Center}
-              r={108}
-              colors={['rgba(63, 166, 107, 0.34)', 'rgba(63, 166, 107, 0)']}
-            />
-          </Circle>
-          <Circle c={blob2Center} r={88}>
-            <RadialGradient
-              c={blob2Center}
-              r={88}
-              colors={['rgba(245, 196, 67, 0.16)', 'rgba(245, 196, 67, 0)']}
-            />
-          </Circle>
-        </Canvas>
+    /* Outer view holds crisp shadow only (no overflow: hidden so Android never clips/smears elevation) */
+    <View style={[styles.shadowShell, { borderRadius: radius.lg }]}>
+      <View style={[styles.clipShell, { borderRadius: radius.lg }]}>
+        <LinearGradient
+          colors={['#262B30', '#1E2226', '#16191D']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.gradient}
+        >
+          {/* Lightweight Skia ambient glow blobs */}
+          <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Circle c={blob1Center} r={112}>
+              <RadialGradient
+                c={blob1Center}
+                r={112}
+                colors={['rgba(63, 166, 107, 0.24)', 'rgba(63, 166, 107, 0)']}
+              />
+            </Circle>
+            <Circle c={blob2Center} r={90}>
+              <RadialGradient
+                c={blob2Center}
+                r={90}
+                colors={['rgba(245, 196, 67, 0.14)', 'rgba(245, 196, 67, 0)']}
+              />
+            </Circle>
+          </Canvas>
 
-        {/* Top header row */}
-        <View style={styles.topRow}>
-          <View style={styles.titleCluster}>
-            <Text
-              style={{
-                fontFamily: fonts.bodySemiBold,
-                fontSize: 13.5,
-                color: 'rgba(232, 247, 239, 0.88)',
-              }}
-            >
-              Safe to spend
-            </Text>
-            <BasisBadge basis={basis} inverted compact onPress={onOpenLegend} />
-          </View>
-
-          <Pressable
-            onPress={() => {
-              triggerHaptic('tap');
-              onOpenLegend?.();
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Explain Actual vs Estimate"
-            style={styles.infoBtn}
-          >
-            <Info size={15} color="rgba(232, 247, 239, 0.85)" />
-          </Pressable>
-        </View>
-
-        {/* Hero display figure */}
-        <View style={styles.amountBlock}>
-          <AnimatedNumber
-            value={safeAmount}
-            currency={currency}
-            duration={650}
-            color={isNegative ? '#FFD3D1' : '#FFFFFF'}
-            style={{ fontSize: 36, lineHeight: 42, letterSpacing: -1 }}
-          />
-          <View style={styles.subPillRow}>
-            <View style={styles.perDayChip}>
-              <CalendarClock size={13} color={colors.accent} />
+          {/* Top header row */}
+          <View style={styles.topRow}>
+            <View style={styles.titleCluster}>
               <Text
                 style={{
                   fontFamily: fonts.bodySemiBold,
-                  fontSize: 12,
-                  color: '#FFFFFF',
+                  fontSize: 13.5,
+                  color: 'rgba(255, 255, 255, 0.84)',
                 }}
               >
-                {daysLeft > 0
-                  ? `${formatCurrency(perDayAmount, currency)} / day · ${daysLeft}d left`
-                  : `${formatCurrency(Math.max(0, safeAmount), currency)} end-of-month`}
+                Safe to spend
               </Text>
+              <BasisBadge basis={basis} inverted compact onPress={onOpenLegend} />
             </View>
 
-            <Text
-              style={{
-                fontFamily: fonts.bodyMedium,
-                fontSize: 12,
-                color: 'rgba(232, 247, 239, 0.78)',
+            <Pressable
+              onPress={() => {
+                triggerHaptic('tap');
+                onOpenLegend?.();
               }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Explain Actual vs Estimate"
+              style={styles.infoBtn}
             >
-              Net cash: {formatCurrency(Number(availableBalance?.amount || 0), currency)}
-            </Text>
-          </View>
-        </View>
-
-        {/* Thin segmented allocation bar: Spent vs Committed vs Safe room */}
-        <View style={styles.barSection}>
-          <View style={styles.track}>
-            {spentPct > 0 ? (
-              <View style={[styles.segSpent, { width: `${spentPct}%`, backgroundColor: '#5EE396' }]} />
-            ) : null}
-            {committedPct > 0 ? (
-              <View style={[styles.segCommitted, { width: `${committedPct}%`, backgroundColor: colors.accent }]} />
-            ) : null}
-            {safePct > 0 ? (
-              <View style={[styles.segSafe, { width: `${safePct}%`, backgroundColor: 'rgba(255,255,255,0.22)' }]} />
-            ) : null}
+              <Info size={15} color="rgba(255, 255, 255, 0.85)" />
+            </Pressable>
           </View>
 
-          <View style={styles.legendRow}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: '#5EE396' }]} />
-              <Text style={[styles.legendText, { fontFamily: fonts.bodyMedium }]}>
-                Spent {formatCurrency(spent, currency, { compact: true })}
-              </Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colors.accent }]} />
-              <Text style={[styles.legendText, { fontFamily: fonts.bodyMedium }]}>
-                Committed {formatCurrency(committed, currency, { compact: true })}
-              </Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: 'rgba(255,255,255,0.45)' }]} />
-              <Text style={[styles.legendText, { fontFamily: fonts.bodyMedium }]}>
-                Income {formatCurrency(received > 0 ? received : expected, currency, { compact: true })}
+          {/* Hero display figure */}
+          <View style={styles.amountBlock}>
+            <AnimatedNumber
+              value={safeAmount}
+              currency={currency}
+              duration={650}
+              color={isNegative ? '#FFD3D1' : '#FFFFFF'}
+              style={{ fontSize: 36, lineHeight: 42, letterSpacing: -1 }}
+            />
+            <View style={styles.subPillRow}>
+              <View style={styles.perDayChip}>
+                <CalendarClock size={13} color={colors.accent} />
+                <Text
+                  style={{
+                    fontFamily: fonts.bodySemiBold,
+                    fontSize: 12,
+                    color: '#FFFFFF',
+                  }}
+                >
+                  {daysLeft > 0
+                    ? `${formatCurrency(perDayAmount, { currency, decimals: 0 })} / day · ${daysLeft}d left`
+                    : `${formatCurrency(Math.max(0, safeAmount), { currency, decimals: 0 })} end-of-month`}
+                </Text>
+              </View>
+
+              <Text
+                style={{
+                  fontFamily: fonts.bodyMedium,
+                  fontSize: 12,
+                  color: 'rgba(255, 255, 255, 0.72)',
+                }}
+              >
+                Net cash: {formatCurrency(Number(availableBalance?.amount || 0), { currency })}
               </Text>
             </View>
           </View>
-        </View>
-      </LinearGradient>
+
+          {/* Thin segmented allocation bar */}
+          <View style={styles.barSection}>
+            <View style={styles.track}>
+              {spentPct > 0 ? (
+                <View style={[styles.segSpent, { width: `${spentPct}%`, backgroundColor: '#5EE396' }]} />
+              ) : null}
+              {committedPct > 0 ? (
+                <View style={[styles.segCommitted, { width: `${committedPct}%`, backgroundColor: colors.accent }]} />
+              ) : null}
+              {safePct > 0 ? (
+                <View style={[styles.segSafe, { width: `${safePct}%`, backgroundColor: 'rgba(255,255,255,0.2)' }]} />
+              ) : null}
+            </View>
+
+            <View style={styles.legendRow}>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: '#5EE396' }]} />
+                <Text style={[styles.legendText, { fontFamily: fonts.bodyMedium }]}>
+                  Spent {formatCurrency(spent, { currency, compact: true })}
+                </Text>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: colors.accent }]} />
+                <Text style={[styles.legendText, { fontFamily: fonts.bodyMedium }]}>
+                  Committed {formatCurrency(committed, { currency, compact: true })}
+                </Text>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: 'rgba(255,255,255,0.5)' }]} />
+                <Text style={[styles.legendText, { fontFamily: fonts.bodyMedium }]}>
+                  Income {formatCurrency(received > 0 ? received : expected, { currency, compact: true })}
+                </Text>
+              </View>
+            </View>
+          </View>
+        </LinearGradient>
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  shell: {
+  shadowShell: {
+    backgroundColor: '#1E2226',
+    shadowColor: '#16191D',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 14,
+    elevation: 4,
+  },
+  clipShell: {
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   gradient: {
     padding: 20,
@@ -242,7 +256,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -251,7 +265,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   track: {
-    height: 8,
+    height: 7,
     borderRadius: 999,
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
     flexDirection: 'row',
@@ -290,6 +304,6 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 11,
-    color: 'rgba(232, 247, 239, 0.85)',
+    color: 'rgba(255, 255, 255, 0.8)',
   },
 });
