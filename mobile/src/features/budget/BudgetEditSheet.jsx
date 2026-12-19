@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Sparkles } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { budgetApi, invalidateFinanceQueries, normalizeApiError } from '@/api';
@@ -11,7 +12,7 @@ import { triggerHaptic } from '@/utils/haptics';
  * Interactive budget editor sheet with slider track, quick steps, and exact amount input
  * for either a category budget or the overall monthly cap.
  */
-export function BudgetEditSheet({ sheetRef, month, currency = 'INR', targetCategory, totalCap = 0 }) {
+export function BudgetEditSheet({ sheetRef, month, currency = 'INR', targetCategory, totalCap = 0, onAskNemo }) {
   const { colors, fonts, spacing } = useTheme();
   const queryClient = useQueryClient();
 
@@ -143,6 +144,20 @@ export function BudgetEditSheet({ sheetRef, month, currency = 'INR', targetCateg
           disabled={mutation.isPending}
           onPress={() => mutation.mutate()}
         />
+
+        {onAskNemo ? (
+          <Button
+            title="Ask Nemo about this budget"
+            variant="ghost"
+            size="md"
+            fullWidth
+            leftIcon={<Sparkles size={16} color={colors.brandDark} />}
+            onPress={() => {
+              sheetRef.current?.dismiss();
+              onAskNemo(targetCategory);
+            }}
+          />
+        ) : null}
       </View>
     </Sheet>
   );

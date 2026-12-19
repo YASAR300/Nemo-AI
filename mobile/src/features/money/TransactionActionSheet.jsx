@@ -1,4 +1,4 @@
-import { Copy, Pencil, Trash2 } from 'lucide-react-native';
+import { Copy, Pencil, Sparkles, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Divider, ListItem, Sheet, Text } from '@/components/ui';
@@ -14,6 +14,7 @@ export function TransactionActionSheet({
   currency = 'INR',
   onEdit,
   onDuplicate,
+  onAskNemo,
   onConfirmDelete,
 }) {
   const { colors, fonts, spacing } = useTheme();
@@ -24,7 +25,7 @@ export function TransactionActionSheet({
   return (
     <Sheet
       ref={sheetRef}
-      snapPoints={[confirmingDelete ? '38%' : '44%']}
+      snapPoints={[confirmingDelete ? '38%' : '52%']}
       title={confirmingDelete ? 'Delete transaction?' : transaction.merchant || transaction.description}
       subtitle={
         confirmingDelete
@@ -76,6 +77,21 @@ export function TransactionActionSheet({
               onDuplicate?.(transaction);
             }}
           />
+          {onAskNemo ? (
+            <>
+              <Divider />
+              <ListItem
+                title="Ask Nemo about this"
+                subtitle="Get spending context & savings tips"
+                left={<Sparkles size={18} color={colors.brandDark} />}
+                showChevron
+                onPress={() => {
+                  sheetRef.current?.dismiss();
+                  onAskNemo(transaction);
+                }}
+              />
+            </>
+          ) : null}
           <Divider />
           <ListItem
             title={<Text style={{ fontFamily: fonts.bodyBold, color: colors.danger }}>Delete transaction</Text>}

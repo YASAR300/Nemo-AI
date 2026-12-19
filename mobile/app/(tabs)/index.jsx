@@ -65,7 +65,13 @@ export default function DashboardHomeScreen() {
     (insight) => {
       const prompt = insight?.title || '';
       setInsightPrompt(prompt);
-      router.push({ pathname: '/(tabs)/nemo', params: { prompt } });
+      router.push({
+        pathname: '/(tabs)/nemo',
+        params: {
+          prompt,
+          ...(insight?.body ? { context: insight.body } : {}),
+        },
+      });
     },
     [router, setInsightPrompt]
   );

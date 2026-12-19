@@ -48,4 +48,10 @@ export const queryKeys = {
   insights: {
     all: ['insights'],
   },
+  chat: {
+    all: ['chat'],
+    conversations: (search) => ['chat', 'conversations', search || ''],
+    messages: (conversationId) => ['chat', 'messages', conversationId || 'new'],
+    memories: ['chat', 'memories'],
+  },
 };

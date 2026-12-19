@@ -68,13 +68,14 @@ function RouteGuard({ children }) {
     const inOnboarding = rootSegment === '(onboarding)';
     const inTabs = rootSegment === '(tabs)';
     const inStatement = rootSegment === 'statement';
+    const inChat = rootSegment === 'chat';
     const inVoiceOnboarding = inOnboarding && segments[1] === 'voice';
 
     if (status === 'signedOut' && !inAuth) {
       router.replace(hasSeenIntro ? '/(auth)/login' : '/(auth)/intro');
     } else if (status === 'onboarding' && !inOnboarding && !inStatement) {
       router.replace('/(onboarding)');
-    } else if (status === 'signedIn' && !inTabs && !inStatement && !inVoiceOnboarding) {
+    } else if (status === 'signedIn' && !inTabs && !inStatement && !inChat && !inVoiceOnboarding) {
       router.replace('/(tabs)');
     }
   }, [isBootstrapped, status, hasSeenIntro, segments, router]);

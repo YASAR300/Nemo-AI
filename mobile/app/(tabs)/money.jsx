@@ -650,6 +650,17 @@ export default function MoneyTabScreen() {
           expenseSheetRef.current?.present();
         }}
         onDuplicate={(tx) => duplicateMutation.mutate(tx)}
+        onAskNemo={(tx) => {
+          const title = tx.merchant || tx.description || tx.categoryName || 'this transaction';
+          const amtStr = formatCurrency(tx.amount, { currency });
+          router.push({
+            pathname: '/(tabs)/nemo',
+            params: {
+              prompt: `Tell me about my ${amtStr} ${tx.type} "${title}" and how it affects my budget this month.`,
+              context: `${tx.type} ${amtStr} (${tx.categoryName || 'Uncategorised'}) on ${tx.occurredOn}: ${title}`,
+            },
+          });
+        }}
         onConfirmDelete={(tx) => deleteMutation.mutate(tx)}
       />
     </View>

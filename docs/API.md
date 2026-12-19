@@ -468,3 +468,48 @@ curl -s -X POST http://localhost:4000/api/v1/goals/<GOAL_ID>/contributions \
   -H "Content-Type: application/json" \
   -d '{ "amount": 2500, "note": "Monthly save" }'
 ```
+
+
+---
+
+## AI Chat & Memories (Step 10)
+
+### `POST /api/v1/chat/conversations` & `GET /api/v1/chat/conversations?search=...`
+Create a conversation or list recent conversations grouped with `lastMessagePreview` and `lastExpression`.
+```bash
+curl -s -X POST http://localhost:4000/api/v1/chat/conversations \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" -d '{}'
+curl -s "http://localhost:4000/api/v1/chat/conversations?search=budget" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `POST /api/v1/chat/conversations/:id/messages` (SSE stream)
+Streams `event: user_message`, `tool_start`, `tool_result`, `token`, `blocks`, `done`, `error`.
+```bash
+curl -N -X POST http://localhost:4000/api/v1/chat/conversations/<CONV_ID>/messages \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "content": "How much do I have left this month?" }'
+```
+
+### `GET /api/v1/chat/conversations/:id/messages`, `PATCH /api/v1/chat/conversations/:id`, `DELETE`
+```bash
+curl -s http://localhost:4000/api/v1/chat/conversations/<CONV_ID>/messages \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s -X PATCH http://localhost:4000/api/v1/chat/conversations/<CONV_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" -d '{ "title": "March Check-in" }'
+curl -s -X DELETE http://localhost:4000/api/v1/chat/conversations/<CONV_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s -X DELETE http://localhost:4000/api/v1/chat/conversations \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `GET /api/v1/chat/memories` & `DELETE /api/v1/chat/memories/:id`
+```bash
+curl -s http://localhost:4000/api/v1/chat/memories \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s -X DELETE http://localhost:4000/api/v1/chat/memories/<MEMORY_ID> \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```

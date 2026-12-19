@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { AlertTriangle, Plus } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -44,6 +45,7 @@ function shiftMonth(monthStr, delta) {
 
 export default function PlanTabScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { colors, fonts, spacing } = useTheme();
   const profile = useAuthStore((s) => s.profile);
@@ -351,6 +353,15 @@ export default function PlanTabScreen() {
         currency={currency}
         targetCategory={editingCategory}
         totalCap={budgetData?.budget?.totalAmount || 0}
+        onAskNemo={(cat) => {
+          const prompt = cat
+            ? `How is my ${cat.name} budget doing for ${month}, and can I trim anything?`
+            : `Review my overall ${month} monthly budget and tell me where I can optimize.`;
+          const context = cat
+            ? `Category budget ${cat.name} (${month}): spent ${cat.spent}, limit ${cat.allocated}`
+            : `Overall monthly budget (${month}): cap ${budgetData?.budget?.totalAmount || 0}`;
+          router.push({ pathname: '/(tabs)/nemo', params: { prompt, context } });
+        }}
       />
 
       <BudgetSuggestSheet

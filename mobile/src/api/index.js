@@ -1,5 +1,6 @@
 export { authApi } from './authApi';
 export { budgetApi } from './budgetApi';
+export { chatApi } from './chatApi';
 export { apiClient, fetchHealth, HOST_URL, normalizeApiError, registerForceLogoutHandler } from './client';
 export { dashboardApi } from './dashboardApi';
 export { goalApi } from './goalApi';
