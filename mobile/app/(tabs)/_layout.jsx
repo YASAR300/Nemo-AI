@@ -1,43 +1,23 @@
 import { Tabs } from 'expo-router';
-import { Home, Wallet } from 'lucide-react-native';
+import { FloatingTabBar } from '@/features/navigation/FloatingTabBar';
 import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
-  const { colors, fonts } = useTheme();
+  const { colors } = useTheme();
+
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: colors.background },
-        tabBarActiveTintColor: colors.brandDark,
-        tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 62,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontFamily: fonts.bodySemiBold,
-          fontSize: 11,
-        },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="money"
-        options={{
-          title: 'Money',
-          tabBarIcon: ({ color, size }) => <Wallet size={size} color={color} />,
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="money" options={{ title: 'Money' }} />
+      <Tabs.Screen name="nemo" options={{ title: 'Nemo' }} />
+      <Tabs.Screen name="plan" options={{ title: 'Plan' }} />
+      <Tabs.Screen name="me" options={{ title: 'Me' }} />
     </Tabs>
   );
 }

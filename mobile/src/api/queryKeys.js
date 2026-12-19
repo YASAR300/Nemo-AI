@@ -31,4 +31,8 @@ export const queryKeys = {
     detail: (id) => ['statements', 'detail', id],
     categories: ['statements', 'categories'],
   },
+  dashboard: {
+    all: ['dashboard'],
+    month: (month) => ['dashboard', month || 'current'],
+  },
 };

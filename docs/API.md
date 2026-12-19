@@ -396,3 +396,14 @@ curl -s -X POST http://localhost:4000/api/v1/onboarding/voice/turn \
     "transcript": "I earn 60k, rent is 15k and I pay 5k EMI"
   }'
 ```
+
+---
+
+## Dashboard
+
+### `GET /api/v1/dashboard?month=YYYY-MM`
+Returns all monthly financial aggregates, category breakdowns, category budgets, 6-month trend, goals, recent transactions, and rule-based Nemo insights in one payload, with every metric tagged `basis: "actual" | "estimate"`.
+```bash
+curl -s "http://localhost:4000/api/v1/dashboard?month=2026-03" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```

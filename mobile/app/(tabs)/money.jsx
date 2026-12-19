@@ -4,6 +4,7 @@ import { ChevronRight, FileText, FileUp, Sparkles } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { profileApi, queryKeys, statementApi } from '@/api';
 import { Nemo } from '@/components/nemo';
+import { FLOATING_TAB_BAR_CLEARANCE } from '@/features/navigation/FloatingTabBar';
 import {
   Badge,
   Button,
@@ -46,7 +47,7 @@ export default function MoneyTabScreen() {
   const fp = financialQuery.data;
 
   return (
-    <ScreenContainer contentContainerStyle={{ gap: spacing.lg }}>
+    <ScreenContainer contentContainerStyle={{ gap: spacing.lg, paddingBottom: FLOATING_TAB_BAR_CLEARANCE + 16 }}>
       <View style={styles.headerRow}>
         <View>
           <Text variant="h1" style={{ fontFamily: fonts.displayBold }}>

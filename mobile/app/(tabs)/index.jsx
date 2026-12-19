@@ -1,196 +1,392 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
-import { FileUp, LogOut, Palette, RefreshCw } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
-import { normalizeApiError, profileApi, queryKeys } from '@/api';
-import { Nemo, NemoBubble } from '@/components/nemo';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { FileUp, Mic } from 'lucide-react-native';
+import { MotiView } from 'moti';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { RefreshControl, StyleSheet, View } from 'react-native';
+import Animated, {
+  runOnJS,
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { dashboardApi, queryKeys } from '@/api';
+import { Nemo, NemoEmptyState } from '@/components/nemo';
+import { Button, Card, ErrorState, showToast, Text } from '@/components/ui';
 import {
-  AnimatedNumber,
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  Divider,
-  ErrorState,
-  ListItem,
-  ScreenContainer,
-  SkeletonRow,
-  Text,
-  showToast,
-} from '@/components/ui';
+  BasisLegendSheet,
+  BudgetCarousel,
+  CashflowTrendCard,
+  DashboardBlockBoundary,
+  DashboardHeader,
+  DashboardSkeleton,
+  GoalsCarousel,
+  InsightsCarousel,
+  NemoInsightCard,
+  QuickActionsAndRecent,
+  SafeToSpendHero,
+  SpendingDonutCard,
+  StatTrioRow,
+} from '@/features/dashboard';
+import { FLOATING_TAB_BAR_CLEARANCE } from '@/features/navigation/FloatingTabBar';
 import { useAuthStore } from '@/store/authStore';
+import { useTabBarStore } from '@/store/useTabBarStore';
 import { useTheme } from '@/theme';
-import { formatCurrency } from '@/utils/currency';
 
-export default function SignedInHomeScreen() {
-  const router = useRouter();
+function getCurrentMonthKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export default function DashboardHomeScreen() {
   const { colors, spacing } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
   const user = useAuthStore((s) => s.user);
-  const refreshMe = useAuthStore((s) => s.refreshMe);
-  const logOut = useAuthStore((s) => s.logOut);
 
-  const financialQuery = useQuery({
-    queryKey: queryKeys.profile.financial,
-    queryFn: profileApi.getFinancialProfile,
+  const setTabBarVisible = useTabBarStore((s) => s.setTabBarVisible);
+  const setHasNewInsight = useTabBarStore((s) => s.setHasNewInsight);
+  const setInsightPrompt = useTabBarStore((s) => s.setInsightPrompt);
+
+  const [month, setMonth] = useState(getCurrentMonthKey);
+  const legendSheetRef = useRef(null);
+  const lastY = useSharedValue(0);
+
+  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
+    queryKey: queryKeys.dashboard.month(month),
+    queryFn: () => dashboardApi.getDashboard(month),
   });
 
-  const fp = financialQuery.data;
-  const currency = fp?.personal?.currency || 'INR';
-  const apiError = financialQuery.error ? normalizeApiError(financialQuery.error) : null;
+  useFocusEffect(
+    useCallback(() => {
+      setTabBarVisible(true);
+      return () => setTabBarVisible(true);
+    }, [setTabBarVisible])
+  );
 
-  const handleVerifySession = async () => {
-    try {
-      await refreshMe();
-      await financialQuery.refetch();
-      showToast.success('Session active', 'Access token & profile refreshed.');
-    } catch (err) {
-      showToast.error('Session check failed', err.message || 'Please sign in again.');
-    }
-  };
+  useEffect(() => {
+    const hasAlertOrWarning = Boolean(
+      data?.insights?.some((ins) => ins.severity === 'alert' || ins.severity === 'warning')
+    );
+    setHasNewInsight(hasAlertOrWarning);
+  }, [data?.insights, setHasNewInsight]);
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      const y = event.contentOffset.y;
+      const dy = y - lastY.value;
+      if (y <= 48) {
+        runOnJS(setTabBarVisible)(true);
+      } else if (dy > 14 && y > 110) {
+        runOnJS(setTabBarVisible)(false);
+      } else if (dy < -12) {
+        runOnJS(setTabBarVisible)(true);
+      }
+      lastY.value = y;
+    },
+  });
+
+  const openLegend = useCallback(() => {
+    legendSheetRef.current?.present();
+  }, []);
+
+  const handleAskInsight = useCallback(
+    (insight) => {
+      const prompt = insight?.title || '';
+      setInsightPrompt(prompt);
+      router.push({ pathname: '/(tabs)/nemo', params: { prompt } });
+    },
+    [router, setInsightPrompt]
+  );
+
+  const handlePressInsightCta = useCallback(
+    (insight) => {
+      const target = insight?.cta?.route;
+      if (target === '/statement/upload') {
+        router.push('/statement/upload');
+        return;
+      }
+      if (target === '/(tabs)/plan') {
+        router.navigate('/(tabs)/plan');
+        return;
+      }
+      if (target === '/(tabs)/money') {
+        router.navigate('/(tabs)/money');
+        return;
+      }
+      handleAskInsight(insight);
+    },
+    [handleAskInsight, router]
+  );
+
+  const handleQuickAction = useCallback(
+    (actionKey) => {
+      if (actionKey === 'statement') {
+        router.push('/statement/upload');
+        return;
+      }
+      if (actionKey === 'ask') {
+        router.navigate('/(tabs)/nemo');
+        return;
+      }
+      if (actionKey === 'expense' || actionKey === 'income') {
+        showToast.info(
+          'Transaction composer in Step 9',
+          'For now, upload a bank PDF statement to import transactions automatically.'
+        );
+      }
+    },
+    [router]
+  );
+
+  const handleBellPress = useCallback(() => {
+    const unread = data?.unreadNotificationsCount || 0;
+    showToast.info(
+      unread > 0 ? `${unread} unread alert${unread === 1 ? '' : 's'}` : 'All caught up',
+      'Full notification inbox & reminders arrive in Step 11.'
+    );
+  }, [data?.unreadNotificationsCount]);
+
+  const fallbackFirstName = user?.fullName?.trim()?.split(/\s+/)?.[0] || 'there';
 
   return (
-    <ScreenContainer contentContainerStyle={{ gap: spacing.lg }}>
-      <View style={styles.topBar}>
-        <View style={styles.userRow}>
-          <Avatar name={user?.name || 'Nemo User'} size={46} online />
-          <View>
-            <Text variant="h3">{user?.name || 'Nemo User'}</Text>
-            <Text variant="caption" muted>
-              {user?.email}
-            </Text>
-          </View>
-        </View>
-        <Badge label="Signed In" tone="success" dot />
-      </View>
-
-      <Card variant="gradient" elevation="md" padding={spacing.lg}>
-        <View style={styles.hero}>
-          <Nemo expression="happy" size={102} />
-          <Text variant="label" muted>
-            Estimated Monthly Leftover
-          </Text>
-          {financialQuery.isPending ? (
-            <SkeletonRow />
-          ) : (
-            <AnimatedNumber
-              value={fp?.computed?.leftoverEstimate?.amount ?? 0}
-              currency={currency}
-              color={colors.brandDark}
-            />
-          )}
-          <NemoBubble
-            tail="top"
-            typewriter={false}
-            text="Your auth session is persisted in SecureStore. Kill & reopen the app anytime — you will stay signed in."
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top, 12) + 8,
+            paddingBottom: FLOATING_TAB_BAR_CLEARANCE + 20,
+            paddingHorizontal: spacing.lg,
+          },
+        ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching && !isLoading}
+            onRefresh={() => refetch()}
+            tintColor={colors.brand}
+            colors={[colors.brand, colors.brandDark]}
           />
-        </View>
-      </Card>
+        }
+      >
+        <View style={styles.innerMax}>
+          {isRefetching && !isLoading ? (
+            <MotiView
+              from={{ opacity: 0, translateY: -8 }}
+              animate={{ opacity: 1, translateY: 0 }}
+              style={[
+                styles.refreshBanner,
+                { backgroundColor: colors.brandSoft, borderColor: colors.border },
+              ]}
+            >
+              <Nemo expression="scanning" size={30} showShadow={false} interactive={false} />
+              <Text variant="caption" color={colors.brandDark} style={{ fontWeight: '600' }}>
+                Nemo is refreshing your latest numbers...
+              </Text>
+            </MotiView>
+          ) : null}
 
-      <Card padding={spacing.base}>
-        <View style={{ gap: spacing.sm }}>
-          <View style={styles.sectionHeader}>
-            <Text variant="h3">Financial Profile Snapshot</Text>
-            <Button
-              title="Refresh"
-              variant="ghost"
-              size="sm"
-              leftIcon={<RefreshCw size={14} color={colors.brandDark} />}
-              onPress={handleVerifySession}
-            />
-          </View>
-
-          {financialQuery.isPending ? (
-            <View style={{ gap: spacing.sm }}>
-              <SkeletonRow />
-              <SkeletonRow />
-            </View>
-          ) : apiError ? (
+          {isLoading && !data ? (
+            <DashboardSkeleton />
+          ) : isError && !data ? (
             <ErrorState
-              title="Could not load financial profile"
-              message={apiError.message}
-              onRetry={() => financialQuery.refetch()}
+              title="Couldn't load your dashboard"
+              message={error?.message || 'Please check your connection and try again.'}
+              onRetry={() => refetch()}
             />
-          ) : (
-            <>
-              <ListItem
-                title="Monthly Income"
-                subtitle={`Source: ${fp.computed.monthlyIncome.source}`}
-                right={
-                  <Text variant="numeric" color={colors.success}>
-                    {formatCurrency(fp.computed.monthlyIncome.amount, { currency })}
-                  </Text>
-                }
-              />
-              <Divider />
-              <ListItem
-                title="Committed Recurring"
-                subtitle={`Source: ${fp.computed.monthlyCommittedExpenses.source}`}
-                right={
-                  <Text variant="numeric">
-                    {formatCurrency(fp.computed.monthlyCommittedExpenses.amount, { currency })}
-                  </Text>
-                }
-              />
-              <Divider />
-              <ListItem
-                title="Debt Repayments"
-                subtitle={`Source: ${fp.computed.monthlyDebtRepayments.source}`}
-                right={
-                  <Text variant="numeric" color={colors.danger}>
-                    {formatCurrency(fp.computed.monthlyDebtRepayments.amount, { currency })}
-                  </Text>
-                }
-              />
-            </>
-          )}
-        </View>
-      </Card>
+          ) : data ? (
+            <View style={{ gap: spacing.base }}>
+              <DashboardBlockBoundary title="Header" onRetry={() => refetch()}>
+                <MotiView
+                  from={{ opacity: 0, translateY: 8 }}
+                  animate={{ opacity: 1, translateY: 0 }}
+                  transition={{ type: 'timing', duration: 240 }}
+                >
+                  <DashboardHeader
+                    firstName={data.user?.firstName || fallbackFirstName}
+                    month={month}
+                    onChangeMonth={setMonth}
+                    unreadCount={data.unreadNotificationsCount || 0}
+                    onPressBell={handleBellPress}
+                  />
+                </MotiView>
+              </DashboardBlockBoundary>
 
-      <View style={{ gap: spacing.sm }}>
-        <Button
-          title="Upload Bank Statement PDF"
-          variant="primary"
-          fullWidth
-          leftIcon={<FileUp size={17} color={colors.white} />}
-          onPress={() => router.push('/statement/upload?from=dashboard')}
-        />
-        <Button
-          title="Open /dev/design-system"
-          variant="secondary"
-          fullWidth
-          leftIcon={<Palette size={17} color={colors.ink} />}
-          onPress={() => router.push('/dev/design-system')}
-        />
-        <Button
-          title="Log Out"
-          variant="danger"
-          fullWidth
-          leftIcon={<LogOut size={17} color={colors.white} />}
-          onPress={logOut}
-        />
-      </View>
-    </ScreenContainer>
+              {!data.hasAnyData ? (
+                <Card
+                  variant="solid"
+                  elevation="sm"
+                  padding={20}
+                  style={{ borderWidth: 1, borderColor: colors.border }}
+                >
+                  <NemoEmptyState
+                    expression="wave"
+                    title="Ready to map your money"
+                    description="Upload a bank statement PDF or update your monthly paycheck with Nemo to bring your dashboard to life."
+                  />
+                  <Button
+                    title="Upload bank statement"
+                    leftIcon={<FileUp size={17} color={colors.white} />}
+                    onPress={() => router.push('/statement/upload')}
+                    style={{ marginTop: spacing.md }}
+                  />
+                  <Button
+                    title="Talk to Nemo"
+                    variant="secondary"
+                    leftIcon={<Mic size={17} color={colors.brandDark} />}
+                    onPress={() => router.push('/(onboarding)/voice')}
+                    style={{ marginTop: spacing.sm }}
+                  />
+                </Card>
+              ) : (
+                <>
+                  <DashboardBlockBoundary title="Nemo assistant" onRetry={() => refetch()}>
+                    <MotiView
+                      from={{ opacity: 0, translateY: 12 }}
+                      animate={{ opacity: 1, translateY: 0 }}
+                      transition={{ type: 'timing', duration: 260, delay: 40 }}
+                    >
+                      <NemoInsightCard
+                        insights={data.insights}
+                        safeToSpend={data.safeToSpend?.amount}
+                        onAskInsight={handleAskInsight}
+                      />
+                    </MotiView>
+                  </DashboardBlockBoundary>
+
+                  <DashboardBlockBoundary title="Safe to spend" onRetry={() => refetch()}>
+                    <MotiView
+                      from={{ opacity: 0, translateY: 14 }}
+                      animate={{ opacity: 1, translateY: 0 }}
+                      transition={{ type: 'timing', duration: 280, delay: 80 }}
+                    >
+                      <SafeToSpendHero
+                        currency={data.currency}
+                        safeToSpend={data.safeToSpend}
+                        safeToSpendPerDay={data.safeToSpendPerDay}
+                        availableBalance={data.availableBalance}
+                        income={data.income}
+                        expenses={data.expenses}
+                        daysLeft={data.daysLeft}
+                        onOpenLegend={openLegend}
+                      />
+                    </MotiView>
+                  </DashboardBlockBoundary>
+
+                  <DashboardBlockBoundary title="Cashflow stats" onRetry={() => refetch()}>
+                    <MotiView
+                      from={{ opacity: 0, translateY: 14 }}
+                      animate={{ opacity: 1, translateY: 0 }}
+                      transition={{ type: 'timing', duration: 280, delay: 120 }}
+                    >
+                      <StatTrioRow
+                        currency={data.currency}
+                        income={data.income}
+                        expenses={data.expenses}
+                        savings={data.savings}
+                        trend={data.trend}
+                        onOpenLegend={openLegend}
+                      />
+                    </MotiView>
+                  </DashboardBlockBoundary>
+
+                  <DashboardBlockBoundary title="Spending breakdown" onRetry={() => refetch()}>
+                    <MotiView
+                      from={{ opacity: 0, translateY: 16 }}
+                      animate={{ opacity: 1, translateY: 0 }}
+                      transition={{ type: 'timing', duration: 300, delay: 160 }}
+                    >
+                      <SpendingDonutCard
+                        currency={data.currency}
+                        categoryBreakdown={data.categoryBreakdown}
+                        totalSpent={data.expenses?.spent?.amount || 0}
+                        onOpenLegend={openLegend}
+                      />
+                    </MotiView>
+                  </DashboardBlockBoundary>
+
+                  <DashboardBlockBoundary title="Monthly budgets" onRetry={() => refetch()}>
+                    <MotiView
+                      from={{ opacity: 0, translateY: 16 }}
+                      animate={{ opacity: 1, translateY: 0 }}
+                      transition={{ type: 'timing', duration: 300, delay: 200 }}
+                    >
+                      <BudgetCarousel
+                        currency={data.currency}
+                        budget={data.budget}
+                        onPressSeePlan={() => router.navigate('/(tabs)/plan')}
+                        onOpenLegend={openLegend}
+                      />
+                    </MotiView>
+                  </DashboardBlockBoundary>
+
+                  <DashboardBlockBoundary title="Savings goals" onRetry={() => refetch()}>
+                    <GoalsCarousel
+                      currency={data.currency}
+                      goals={data.goals}
+                      onPressSeePlan={() => router.navigate('/(tabs)/plan')}
+                    />
+                  </DashboardBlockBoundary>
+
+                  <DashboardBlockBoundary title="6-month trend" onRetry={() => refetch()}>
+                    <CashflowTrendCard
+                      currency={data.currency}
+                      trend={data.trend}
+                      onOpenLegend={openLegend}
+                    />
+                  </DashboardBlockBoundary>
+
+                  <DashboardBlockBoundary title="Recent activity" onRetry={() => refetch()}>
+                    <QuickActionsAndRecent
+                      currency={data.currency}
+                      recentTransactions={data.recentTransactions}
+                      onQuickAction={handleQuickAction}
+                      onSeeAll={() => router.navigate('/(tabs)/money')}
+                    />
+                  </DashboardBlockBoundary>
+
+                  <DashboardBlockBoundary title="Insights" onRetry={() => refetch()}>
+                    <InsightsCarousel
+                      insights={data.insights}
+                      onPressCta={handlePressInsightCta}
+                    />
+                  </DashboardBlockBoundary>
+                </>
+              )}
+            </View>
+          ) : null}
+        </View>
+      </Animated.ScrollView>
+
+      <BasisLegendSheet sheetRef={legendSheetRef} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: {
+  root: {
+    flex: 1,
+  },
+  scrollContent: {
+    alignItems: 'center',
+  },
+  innerMax: {
+    width: '100%',
+    maxWidth: 540,
+  },
+  refreshBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  userRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  hero: {
-    alignItems: 'center',
-    gap: 10,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    marginBottom: 12,
+    alignSelf: 'center',
   },
 });

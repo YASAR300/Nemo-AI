@@ -246,6 +246,12 @@ export async function getDashboardData(userId, requestedMonth) {
   let subsCount = 0;
   let subsMonthlyTotal = 0;
 
+function hasWordToken(haystack, token) {
+  if (!token || token.length < 3) return false;
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\b${escaped}\\b`, 'i').test(haystack);
+}
+
   for (const item of recurringRes.rows) {
     const monthlyAmt = toMonthlyAmount(item.amount, item.frequency);
     if (item.kind === 'subscription') {
@@ -255,7 +261,7 @@ export async function getDashboardData(userId, requestedMonth) {
 
     const nameToken = String(item.name || '').toLowerCase().split(/\s+/)[0];
     const paidByCat = item.category_id && paidCategories.has(item.category_id);
-    const paidByName = nameToken.length >= 3 && paidText.includes(nameToken);
+    const paidByName = hasWordToken(paidText, nameToken);
     if (!paidByCat && !paidByName) {
       upcomingCommitted = roundMoney(upcomingCommitted + monthlyAmt);
       unpaidBillsCount += 1;
@@ -265,9 +271,16 @@ export async function getDashboardData(userId, requestedMonth) {
   for (const d of debtsRes.rows) {
     const emi = roundMoney(d.monthly_payment || 0);
     if (emi <= 0) continue;
-    const debtToken = String(d.name || '').toLowerCase().split(/\s+/)[0];
-    const paidDebt = (debtToken.length >= 3 && paidText.includes(debtToken)) || paidText.includes('emi');
-    if (!paidDebt) {
+    const debtWords = String(d.name || '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length >= 3);
+    const debtToken = debtWords[0] || '';
+    const paidByDebtName = hasWordToken(paidText, String(d.name || '').toLowerCase());
+    const paidByTokenAndAmount =
+      hasWordToken(paidText, debtToken) &&
+      paidExpenseRows.some((t) => Math.abs(Number(t.amount) - emi) / emi <= 0.15);
+    if (!paidByDebtName && !paidByTokenAndAmount) {
       upcomingCommitted = roundMoney(upcomingCommitted + emi);
       unpaidBillsCount += 1;
     }
@@ -457,7 +470,7 @@ export async function getDashboardData(userId, requestedMonth) {
     })),
     prevMonthSpent,
     daysElapsed,
-    daysInMonth,
+    daysInMonth: bounds.daysInMonth,
   });
 
   return {
@@ -469,7 +482,7 @@ export async function getDashboardData(userId, requestedMonth) {
     unreadNotificationsCount: Number(unreadNotifRes.rows[0]?.cnt || 0),
     daysLeft,
     daysElapsed,
-    daysInMonth,
+    daysInMonth: bounds.daysInMonth,
     income: incomeObj,
     expenses: expensesObj,
     availableBalance: { amount: availableBalanceVal, basis: 'actual' },
