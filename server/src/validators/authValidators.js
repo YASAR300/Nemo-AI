@@ -54,6 +54,12 @@ export const deleteAccountSchema = {
   }),
 };
 
+export const forgotPasswordSchema = {
+  body: z.object({
+    email: emailSchema,
+  }),
+};
+
 export const googleTokenSchema = {
   body: z
     .object({

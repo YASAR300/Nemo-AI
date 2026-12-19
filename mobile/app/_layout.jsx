@@ -11,7 +11,7 @@ import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
 import { SplashScreen, Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LogBox, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -21,21 +21,27 @@ import { GlobalErrorBoundary } from '@/components/feedback/GlobalErrorBoundary';
 import { OfflineBanner } from '@/components/feedback/OfflineBanner';
 import { NemoGlobalOverlay } from '@/components/nemo';
 import { Toaster, showToast } from '@/components/ui';
+import { AnimatedSplash } from '@/features/auth';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider, useTheme } from '@/theme';
 import { parseOAuthCallbackUrl } from '@/utils/oauthCallback';
 
 if (__DEV__) {
-  const IGNORED_REANIMATED_WEB_DEPS =
-    '[Reanimated] Dependencies should only be used on the web and are always ignored on native';
-  LogBox.ignoreLogs([IGNORED_REANIMATED_WEB_DEPS]);
+  const IGNORED_DEV_WARNINGS = [
+    '[Reanimated] Dependencies should only be used on the web and are always ignored on native',
+    'SafeAreaView has been deprecated',
+  ];
+  LogBox.ignoreLogs(IGNORED_DEV_WARNINGS);
 
-  // Suppress third-party library noise (e.g. keyboard-controller / bottom-sheet passing web deps on native)
+  // Suppress third-party library noise from expo-router / keyboard-controller / bottom-sheet
   if (!global.__nemoWarnFilterInstalled) {
     global.__nemoWarnFilterInstalled = true;
     const origWarn = console.warn;
     console.warn = (...args) => {
-      if (typeof args[0] === 'string' && args[0].includes(IGNORED_REANIMATED_WEB_DEPS)) {
+      if (
+        typeof args[0] === 'string' &&
+        IGNORED_DEV_WARNINGS.some((needle) => args[0].includes(needle))
+      ) {
         return;
       }
       origWarn(...args);
@@ -50,6 +56,7 @@ function RouteGuard({ children }) {
   const segments = useSegments();
   const status = useAuthStore((s) => s.status);
   const isBootstrapped = useAuthStore((s) => s.isBootstrapped);
+  const hasSeenIntro = useAuthStore((s) => s.hasSeenIntro);
 
   useEffect(() => {
     if (!isBootstrapped || status === 'loading') return;
@@ -62,13 +69,13 @@ function RouteGuard({ children }) {
     const inTabs = rootSegment === '(tabs)';
 
     if (status === 'signedOut' && !inAuth) {
-      router.replace('/(auth)/login');
+      router.replace(hasSeenIntro ? '/(auth)/login' : '/(auth)/intro');
     } else if (status === 'onboarding' && !inOnboarding) {
       router.replace('/(onboarding)');
     } else if (status === 'signedIn' && !inTabs) {
       router.replace('/(tabs)');
     }
-  }, [isBootstrapped, status, segments, router]);
+  }, [isBootstrapped, status, hasSeenIntro, segments, router]);
 
   return children;
 }
@@ -79,6 +86,7 @@ function AppShell() {
   const completeSupabaseGoogleAuth = useAuthStore((s) => s.completeSupabaseGoogleAuth);
   const completeOAuthTokens = useAuthStore((s) => s.completeOAuthTokens);
   const isBootstrapped = useAuthStore((s) => s.isBootstrapped);
+  const [splashDone, setSplashDone] = useState(false);
   const lastHandledUrlRef = useRef(null);
 
   const [fontsLoaded, fontError] = useFonts({
@@ -156,18 +164,23 @@ function AppShell() {
           <BottomSheetModalProvider>
             <QueryClientProvider client={queryClient}>
               <StatusBar style="dark" />
-              <RouteGuard>
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: colors.background },
-                    animation: 'fade_from_bottom',
-                  }}
-                />
-              </RouteGuard>
+              {splashDone ? (
+                <RouteGuard>
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: colors.background },
+                      animation: 'fade_from_bottom',
+                    }}
+                  />
+                </RouteGuard>
+              ) : null}
               <OfflineBanner />
               <NemoGlobalOverlay />
               <Toaster />
+              {!splashDone ? (
+                <AnimatedSplash onFinish={() => setSplashDone(true)} />
+              ) : null}
             </QueryClientProvider>
           </BottomSheetModalProvider>
         </KeyboardProvider>

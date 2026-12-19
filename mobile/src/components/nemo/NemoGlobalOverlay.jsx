@@ -1,12 +1,11 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AlertCircle, ArrowRight, Brain, Sparkles, X } from 'lucide-react-native';
-import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { memo, useEffect } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
-  FadeInDown,
   FadeOut,
   ZoomIn,
   ZoomOut,
@@ -51,7 +50,12 @@ const MOOD_COPY = {
   },
 };
 
-function CelebrationStage({ reactionId, mood, expression, reducedMotion }) {
+const CelebrationStage = memo(function CelebrationStage({
+  reactionId,
+  mood,
+  expression,
+  reducedMotion,
+}) {
   const { colors } = useTheme();
   const haloScale = useSharedValue(1);
   const haloOpacity = useSharedValue(0.6);
@@ -63,18 +67,18 @@ function CelebrationStage({ reactionId, mood, expression, reducedMotion }) {
     haloScale.value = 0.94;
     haloScale.value = withRepeat(
       withSequence(
-        withTiming(1.09, { duration: 1350, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.94, { duration: 1350, easing: Easing.inOut(Easing.sin) })
+        withTiming(1.08, { duration: 1400, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0.94, { duration: 1400, easing: Easing.inOut(Easing.sin) })
       ),
       -1,
       false
     );
 
-    haloOpacity.value = 0.72;
+    haloOpacity.value = 0.7;
     haloOpacity.value = withRepeat(
       withSequence(
-        withTiming(0.32, { duration: 1350, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0.72, { duration: 1350, easing: Easing.inOut(Easing.sin) })
+        withTiming(0.32, { duration: 1400, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0.7, { duration: 1400, easing: Easing.inOut(Easing.sin) })
       ),
       -1,
       false
@@ -128,13 +132,13 @@ function CelebrationStage({ reactionId, mood, expression, reducedMotion }) {
           key={reactionId}
           expression={expression}
           mood={mood}
-          size={134}
+          size={132}
           interactive={false}
         />
       </View>
     </View>
   );
-}
+});
 
 function CountdownBar({ duration, color, trackColor }) {
   const widthPct = useSharedValue(100);
@@ -201,12 +205,23 @@ export function NemoGlobalOverlay() {
 
   return (
     <Animated.View
-      entering={FadeIn.duration(200)}
-      exiting={FadeOut.duration(180)}
+      entering={FadeIn.duration(160)}
+      exiting={FadeOut.duration(150)}
       style={styles.root}
     >
-      <BlurView intensity={26} tint="light" style={StyleSheet.absoluteFillObject} />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(18, 55, 42, 0.28)' }]} />
+      {/* iOS uses native BlurView; Android uses translucent scrim for 60fps with confetti */}
+      {Platform.OS === 'ios' ? (
+        <BlurView intensity={26} tint="light" style={StyleSheet.absoluteFillObject} />
+      ) : null}
+      <View
+        style={[
+          StyleSheet.absoluteFillObject,
+          {
+            backgroundColor:
+              Platform.OS === 'ios' ? 'rgba(18, 55, 42, 0.24)' : 'rgba(15, 38, 29, 0.56)',
+          },
+        ]}
+      />
 
       {isCelebrate && !reducedMotion ? (
         <CelebrationConfettiShower triggerKey={activeReaction.id} />
@@ -214,8 +229,11 @@ export function NemoGlobalOverlay() {
 
       <Pressable style={styles.backdropPress} onPress={dismiss}>
         <Animated.View
-          entering={reducedMotion ? FadeIn.duration(180) : ZoomIn.springify().damping(15).stiffness(160)}
-          exiting={reducedMotion ? FadeOut.duration(150) : ZoomOut.duration(150)}
+          renderToHardwareTextureAndroid
+          entering={
+            reducedMotion ? FadeIn.duration(160) : ZoomIn.springify().damping(16).stiffness(190)
+          }
+          exiting={reducedMotion ? FadeOut.duration(140) : ZoomOut.duration(140)}
           style={styles.cardOuter}
         >
           <Pressable
@@ -259,10 +277,7 @@ export function NemoGlobalOverlay() {
                 reducedMotion={reducedMotion}
               />
 
-              <Animated.View
-                entering={reducedMotion ? undefined : FadeInDown.delay(70).duration(240)}
-                style={[styles.pill, { backgroundColor: pillBg, borderColor: pillBorder }]}
-              >
+              <View style={[styles.pill, { backgroundColor: pillBg, borderColor: pillBorder }]}>
                 <BadgeIcon size={13} color={pillTextColor} strokeWidth={2.3} />
                 <Text
                   variant="caption"
@@ -273,12 +288,9 @@ export function NemoGlobalOverlay() {
                 >
                   {badgeText}
                 </Text>
-              </Animated.View>
+              </View>
 
-              <Animated.View
-                entering={reducedMotion ? undefined : FadeInDown.delay(120).duration(260)}
-                style={styles.copyWrap}
-              >
+              <View style={styles.copyWrap}>
                 <Text
                   variant="h1"
                   align="center"
@@ -300,12 +312,9 @@ export function NemoGlobalOverlay() {
                     {subtitleText}
                   </Text>
                 ) : null}
-              </Animated.View>
+              </View>
 
-              <Animated.View
-                entering={reducedMotion ? undefined : FadeInDown.delay(170).duration(260)}
-                style={styles.ctaWrap}
-              >
+              <View style={styles.ctaWrap}>
                 <Button
                   title={ctaLabel}
                   variant="primary"
@@ -314,7 +323,7 @@ export function NemoGlobalOverlay() {
                   onPress={handleActionPress}
                   rightIcon={<ArrowRight size={18} color={colors.white} strokeWidth={2.2} />}
                 />
-              </Animated.View>
+              </View>
             </LinearGradient>
 
             <CountdownBar

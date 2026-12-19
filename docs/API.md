@@ -70,6 +70,16 @@ curl -s -X POST http://localhost:4000/api/v1/auth/logout \
   }'
 ```
 
+### `POST /api/v1/auth/forgot-password`
+Requests password reset instructions for an email address (stub response ready for email delivery integration).
+```bash
+curl -s -X POST http://localhost:4000/api/v1/auth/forgot-password \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "demo@nemo.app"
+  }'
+```
+
 ### `GET /api/v1/auth/me`
 ```bash
 curl -s http://localhost:4000/api/v1/auth/me \
@@ -286,6 +296,7 @@ curl -s -X PATCH http://localhost:4000/api/v1/onboarding/progress \
 ```
 
 ### `POST /api/v1/onboarding/complete`
+Marks onboarding completed, generates the starter monthly `budgets` + `category_budgets` rows from declared expenses (falling back to 50/30/20 allocation from monthly income when none are declared), and persists any major-purchase savings goal.
 ```bash
 curl -s -X POST http://localhost:4000/api/v1/onboarding/complete \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
@@ -296,5 +307,27 @@ curl -s -X POST http://localhost:4000/api/v1/onboarding/complete \
       "occupation": "Product Designer",
       "currency": "INR"
     }
+  }'
+```
+
+---
+
+## Goals
+
+### `GET /api/v1/goals`
+```bash
+curl -s "http://localhost:4000/api/v1/goals?page=1&limit=20" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `POST /api/v1/goals`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/goals \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Emergency Fund",
+    "targetAmount": 150000,
+    "targetDate": "2027-06-01"
   }'
 ```

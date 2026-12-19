@@ -2,6 +2,7 @@ import { query, withTransaction } from '../db/pool.js';
 import { AppError } from '../utils/errors.js';
 import { roundMoney, toMonthlyAmount } from '../utils/money.js';
 import { formatProfile, formatUser } from './authService.js';
+import { formatGoal } from './goalService.js';
 
 function formatIncomeSource(row) {
   return {
@@ -129,7 +130,7 @@ export async function updateProfile(userId, payload) {
 }
 
 export async function getFinancialProfile(userId) {
-  const [userRes, profileRes, incomeRes, recurringRes, debtRes] = await Promise.all([
+  const [userRes, profileRes, incomeRes, recurringRes, debtRes, goalsRes] = await Promise.all([
     query('SELECT id, email, full_name, created_at FROM users WHERE id = $1 LIMIT 1', [userId]),
     query('SELECT * FROM profiles WHERE user_id = $1 LIMIT 1', [userId]),
     query(
@@ -145,6 +146,7 @@ export async function getFinancialProfile(userId) {
       [userId]
     ),
     query('SELECT * FROM debts WHERE user_id = $1 ORDER BY created_at ASC', [userId]),
+    query('SELECT * FROM goals WHERE user_id = $1 ORDER BY priority ASC, created_at ASC', [userId]),
   ]);
 
   const user = userRes.rows[0];
@@ -156,6 +158,7 @@ export async function getFinancialProfile(userId) {
   const incomeSources = incomeRes.rows.map(formatIncomeSource);
   const recurringItems = recurringRes.rows.map(formatRecurringItem);
   const debts = debtRes.rows.map(formatDebt);
+  const goals = goalsRes.rows.map(formatGoal);
 
   const monthlyIncomeAmount = roundMoney(
     incomeSources.reduce((sum, item) => sum + item.monthlyEquivalent, 0)
@@ -199,6 +202,8 @@ export async function getFinancialProfile(userId) {
     incomeSources,
     recurringItems,
     debts,
+    goals,
+    draft: profile.draft || {},
     savings: {
       currentSavings: Number(profile.current_savings ?? 0),
       currency: profile.currency,
@@ -524,35 +529,202 @@ export async function updateOnboardingProgress(userId, payload) {
   return { profile: formatProfile(res.rows[0]) };
 }
 
+const EXPENSE_KEY_TO_SLUG = {
+  housing: 'housing',
+  groceries: 'groceries',
+  transport: 'transport',
+  utilities: 'utilities',
+  shopping: 'shopping',
+  entertainment: 'entertainment',
+  subscriptions: 'subscriptions',
+  health: 'health',
+  other: 'other_expense',
+};
+
+const RECURRING_KIND_TO_SLUG = {
+  rent: 'housing',
+  bill: 'utilities',
+  subscription: 'subscriptions',
+  emi: 'emi_debt',
+  insurance: 'other_expense',
+  other: 'other_expense',
+};
+
+const FALLBACK_50_30_20_WEIGHTS = {
+  housing: 0.25,
+  groceries: 0.12,
+  utilities: 0.07,
+  transport: 0.06,
+  dining: 0.1,
+  shopping: 0.08,
+  entertainment: 0.07,
+  subscriptions: 0.05,
+};
+
 export async function completeOnboarding(userId, payload = {}) {
   if (payload.profile) {
     await updateProfile(userId, payload.profile);
   }
 
-  const setClauses = ["onboarding_status = 'completed'"];
-  const values = [];
+  const starterBudget = await withTransaction(async (client) => {
+    const [profileRes, incomeRes, recurringRes, catRes] = await Promise.all([
+      client.query('SELECT * FROM profiles WHERE user_id = $1 LIMIT 1', [userId]),
+      client.query(
+        'SELECT amount, frequency FROM income_sources WHERE user_id = $1 AND is_active = true',
+        [userId]
+      ),
+      client.query(
+        'SELECT kind, amount, frequency FROM recurring_items WHERE user_id = $1 AND is_active = true',
+        [userId]
+      ),
+      client.query(
+        `SELECT id, slug FROM categories
+         WHERE type = 'expense' AND (user_id IS NULL OR user_id = $1)
+         ORDER BY user_id NULLS LAST`,
+        [userId]
+      ),
+    ]);
 
-  if (payload.mode !== undefined) {
-    values.push(payload.mode);
-    setClauses.push(`onboarding_mode = $${values.length}`);
-  }
+    const profileRow = profileRes.rows[0];
+    if (!profileRow) {
+      throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Profile not found' });
+    }
 
-  values.push(userId);
-  const res = await query(
-    `UPDATE profiles SET ${setClauses.join(', ')}, updated_at = now()
-     WHERE user_id = $${values.length}
-     RETURNING *`,
-    values
-  );
+    const draft = profileRow.draft || {};
+    const slugToCatId = new Map();
+    for (const row of catRes.rows) {
+      if (!slugToCatId.has(row.slug)) slugToCatId.set(row.slug, row.id);
+    }
 
-  if (!res.rows[0]) {
-    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Profile not found' });
-  }
+    const monthlyIncome = roundMoney(
+      incomeRes.rows.reduce((sum, row) => sum + toMonthlyAmount(row.amount, row.frequency), 0)
+    );
 
-  const financialProfile = await getFinancialProfile(userId);
+    const allocationsBySlug = new Map();
+    const estimates = payload.expenseEstimates || draft.expenseEstimates || {};
+    for (const [key, entry] of Object.entries(estimates)) {
+      const slug = EXPENSE_KEY_TO_SLUG[key];
+      const val = entry && !entry.na ? Number(entry.amount || 0) : 0;
+      if (slug && val > 0) {
+        allocationsBySlug.set(slug, roundMoney((allocationsBySlug.get(slug) || 0) + val));
+      }
+    }
+
+    // Fold active recurring commitments without double-counting subscriptions declared via slider
+    let recurringSubsTotal = 0;
+    for (const item of recurringRes.rows) {
+      const monthly = toMonthlyAmount(item.amount, item.frequency);
+      if (monthly <= 0) continue;
+      if (item.kind === 'subscription') {
+        recurringSubsTotal += monthly;
+      } else {
+        const slug = RECURRING_KIND_TO_SLUG[item.kind] || 'other_expense';
+        allocationsBySlug.set(slug, roundMoney((allocationsBySlug.get(slug) || 0) + monthly));
+      }
+    }
+    if (recurringSubsTotal > 0) {
+      const declaredSubs = allocationsBySlug.get('subscriptions') || 0;
+      allocationsBySlug.set('subscriptions', roundMoney(Math.max(declaredSubs, recurringSubsTotal)));
+    }
+
+    let declaredTotal = Array.from(allocationsBySlug.values()).reduce((s, n) => s + n, 0);
+    let strategy = 'declared_expenses';
+
+    // Fallback to 50/30/20 starter budget when no expenses were declared
+    if (declaredTotal <= 0 && monthlyIncome > 0) {
+      strategy = '50_30_20_fallback';
+      for (const [slug, weight] of Object.entries(FALLBACK_50_30_20_WEIGHTS)) {
+        const amt = roundMoney(monthlyIncome * weight);
+        if (amt > 0) allocationsBySlug.set(slug, amt);
+      }
+      declaredTotal = roundMoney(
+        Array.from(allocationsBySlug.values()).reduce((s, n) => s + n, 0)
+      );
+    }
+
+    const budgetRes = await client.query(
+      `INSERT INTO budgets (user_id, month, total_amount)
+       VALUES ($1, date_trunc('month', now())::date, $2)
+       ON CONFLICT (user_id, month) DO UPDATE SET
+         total_amount = EXCLUDED.total_amount,
+         updated_at = now()
+       RETURNING id, month, total_amount`,
+      [userId, roundMoney(declaredTotal)]
+    );
+
+    const budgetRow = budgetRes.rows[0];
+    let categoryCount = 0;
+
+    for (const [slug, amount] of allocationsBySlug.entries()) {
+      const categoryId = slugToCatId.get(slug);
+      if (!categoryId || amount <= 0) continue;
+      await client.query(
+        `INSERT INTO category_budgets (budget_id, user_id, category_id, allocated_amount)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (budget_id, category_id) DO UPDATE SET
+           allocated_amount = EXCLUDED.allocated_amount,
+           updated_at = now()`,
+        [budgetRow.id, userId, categoryId, roundMoney(amount)]
+      );
+      categoryCount += 1;
+    }
+
+    // Persist major-purchase savings goal if selected and not yet saved
+    let nextDraft = draft;
+    const majorPurchase = payload.majorPurchase ?? draft.majorPurchase;
+    if (
+      majorPurchase?.name &&
+      Number(majorPurchase.targetAmount) > 0 &&
+      !majorPurchase.goalId
+    ) {
+      const goalInsert = await client.query(
+        `INSERT INTO goals (user_id, name, icon, color, target_amount, target_date)
+         VALUES ($1, $2, 'sparkles', '#3FA66B', $3, $4)
+         RETURNING id`,
+        [
+          userId,
+          String(majorPurchase.name).trim(),
+          roundMoney(Number(majorPurchase.targetAmount)),
+          majorPurchase.targetDate || null,
+        ]
+      );
+      nextDraft = {
+        ...draft,
+        majorPurchase: {
+          ...majorPurchase,
+          goalId: goalInsert.rows[0]?.id || null,
+        },
+      };
+    }
+
+    const mode = payload.mode || profileRow.onboarding_mode || 'manual';
+    await client.query(
+      `UPDATE profiles
+       SET onboarding_status = 'completed',
+           onboarding_mode = $1,
+           draft = $2::jsonb,
+           updated_at = now()
+       WHERE user_id = $3`,
+      [mode, JSON.stringify(nextDraft), userId]
+    );
+
+    return {
+      id: budgetRow.id,
+      month: budgetRow.month,
+      totalAmount: Number(budgetRow.total_amount),
+      categoryCount,
+      strategy,
+    };
+  });
+
+  const [profileData, financialProfile] = await Promise.all([
+    getProfile(userId),
+    getFinancialProfile(userId),
+  ]);
 
   return {
-    profile: formatProfile(res.rows[0]),
+    profile: profileData.profile,
     financialProfile,
+    starterBudget,
   };
 }

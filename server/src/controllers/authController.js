@@ -43,6 +43,18 @@ export const deleteAccount = asyncHandler(async (req, res) => {
   return res.status(200).json(data);
 });
 
+/**
+ * Password reset request stub.
+ * TODO: Integrate transactional email provider (Resend / Postmark / Supabase Auth resetPasswordForEmail)
+ * to dispatch time-limited single-use reset tokens.
+ */
+export const forgotPassword = asyncHandler(async (_req, res) => {
+  return res.status(200).json({
+    sent: true,
+    message: 'If an account matches that email, reset instructions are on the way.',
+  });
+});
+
 export const googleConfig = asyncHandler(async (_req, res) => {
   const supabaseConfigured = authService.isSupabaseAuthConfigured();
   const directConfigured = authService.isGoogleOAuthConfigured();

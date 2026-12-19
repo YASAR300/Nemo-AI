@@ -6,6 +6,7 @@ import { validate } from '../middleware/validate.js';
 import {
   changePasswordSchema,
   deleteAccountSchema,
+  forgotPasswordSchema,
   googleTokenSchema,
   loginSchema,
   logoutSchema,
@@ -33,6 +34,7 @@ router.post('/signup', authLimiter, validate(signupSchema), authController.signu
 router.post('/login', authLimiter, validate(loginSchema), authController.login);
 router.post('/refresh', authLimiter, validate(refreshSchema), authController.refresh);
 router.post('/logout', validate(logoutSchema), authController.logout);
+router.post('/forgot-password', authLimiter, validate(forgotPasswordSchema), authController.forgotPassword);
 router.get('/google/config', authController.googleConfig);
 router.get('/google/start', authLimiter, authController.googleStart);
 router.get('/google/callback', authController.googleCallback);

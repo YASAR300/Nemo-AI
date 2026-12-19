@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -11,7 +11,6 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Ellipse } from 'react-native-svg';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 import { NEMO_ASSETS, NemoFallbackVector } from './nemoAssets';
@@ -29,15 +28,17 @@ const SKIP_BLINK_EXPRESSIONS = new Set(['blink', 'sleeping', 'celebrating', 'win
  * @param {'idle' | 'thinking' | 'celebrate' | 'worried'} [props.mood='idle']
  * @param {boolean} [props.speaking=false]
  * @param {boolean} [props.interactive=true]
+ * @param {boolean} [props.paused=false]
  * @param {boolean} [props.usePlaceholder=false]
  * @param {() => void} [props.onPress]
  */
-export function Nemo({
+export const Nemo = memo(function Nemo({
   expression = 'wave',
   size = 112,
   mood = 'idle',
   speaking = false,
   interactive = true,
+  paused = false,
   usePlaceholder = false,
   onPress,
   style,
@@ -53,6 +54,7 @@ export function Nemo({
   const tapTimerRef = useRef(null);
   const blinkTimerRef = useRef(null);
   const blinkRestoreRef = useRef(null);
+  const mountedExprRef = useRef(expression);
 
   const activeExpression = overrideExpr || expression;
 
@@ -65,30 +67,33 @@ export function Nemo({
   const shakeX = useSharedValue(0);
   const jumpY = useSharedValue(0);
 
-  // Squash & stretch when expression prop changes
+  // Squash & stretch when expression prop changes (skip on initial mount for instant boot)
   useEffect(() => {
     setImageError(false);
-    if (reducedMotion) return;
+    if (mountedExprRef.current === expression) return;
+    mountedExprRef.current = expression;
+    if (reducedMotion || paused) return;
+
     reactScaleX.value = withSequence(
-      withTiming(1.07, { duration: 90 }),
+      withTiming(1.06, { duration: 80 }),
       withSpring(1, motion.springs.bouncy)
     );
     reactScaleY.value = withSequence(
-      withTiming(0.93, { duration: 90 }),
+      withTiming(0.94, { duration: 80 }),
       withSpring(1, motion.springs.bouncy)
     );
-  }, [expression, reducedMotion, reactScaleX, reactScaleY, motion.springs.bouncy]);
+  }, [expression, reducedMotion, paused, reactScaleX, reactScaleY, motion.springs.bouncy]);
 
   // Idle breathing & floating
   useEffect(() => {
-    if (reducedMotion) {
+    if (reducedMotion || paused) {
       breathY.value = 1;
       floatY.value = 0;
       return;
     }
     breathY.value = withRepeat(
       withSequence(
-        withTiming(1.025, { duration: 1900, easing: Easing.inOut(Easing.sin) }),
+        withTiming(1.024, { duration: 1900, easing: Easing.inOut(Easing.sin) }),
         withTiming(1, { duration: 1900, easing: Easing.inOut(Easing.sin) })
       ),
       -1,
@@ -96,33 +101,33 @@ export function Nemo({
     );
     floatY.value = withRepeat(
       withSequence(
-        withTiming(-6, { duration: 1650, easing: Easing.inOut(Easing.sin) }),
+        withTiming(-5, { duration: 1650, easing: Easing.inOut(Easing.sin) }),
         withTiming(0, { duration: 1650, easing: Easing.inOut(Easing.sin) })
       ),
       -1,
       false
     );
-  }, [reducedMotion, breathY, floatY]);
+  }, [reducedMotion, paused, breathY, floatY]);
 
   // Speaking rhythmic pulse
   useEffect(() => {
-    if (!speaking || reducedMotion) {
+    if (!speaking || reducedMotion || paused) {
       speakScale.value = withTiming(1, { duration: 120 });
       return;
     }
     speakScale.value = withRepeat(
       withSequence(
-        withTiming(1.045, { duration: 180, easing: Easing.inOut(Easing.quad) }),
+        withTiming(1.04, { duration: 180, easing: Easing.inOut(Easing.quad) }),
         withTiming(0.985, { duration: 180, easing: Easing.inOut(Easing.quad) })
       ),
       -1,
       false
     );
-  }, [speaking, reducedMotion, speakScale]);
+  }, [speaking, reducedMotion, paused, speakScale]);
 
   // Mood animations: thinking tilt, worried shake, celebrate jump + confetti
   useEffect(() => {
-    if (reducedMotion) {
+    if (reducedMotion || paused) {
       tiltDeg.value = 0;
       shakeX.value = 0;
       jumpY.value = 0;
@@ -139,7 +144,7 @@ export function Nemo({
         false
       );
     } else {
-      tiltDeg.value = withTiming(0, { duration: 200 });
+      tiltDeg.value = withTiming(0, { duration: 180 });
     }
 
     if (mood === 'worried') {
@@ -155,25 +160,26 @@ export function Nemo({
         false
       );
     } else {
-      shakeX.value = withTiming(0, { duration: 150 });
+      shakeX.value = withTiming(0, { duration: 140 });
     }
 
     if (mood === 'celebrate') {
       triggerHaptic('success');
       setConfettiKey((k) => k + 1);
       jumpY.value = withSequence(
-        withSpring(-18, motion.springs.bouncy),
+        withSpring(-16, motion.springs.bouncy),
         withSpring(0, motion.springs.gentle)
       );
     }
-  }, [mood, reducedMotion, tiltDeg, shakeX, jumpY, motion.springs.bouncy, motion.springs.gentle]);
+  }, [mood, reducedMotion, paused, tiltDeg, shakeX, jumpY, motion.springs.bouncy, motion.springs.gentle]);
 
-  // Random blink every 3-6 seconds for ~110ms
+  // Random blink every 3.5-6.5 seconds for ~115ms (disabled when paused)
   useEffect(() => {
+    if (paused || SKIP_BLINK_EXPRESSIONS.has(expression)) return;
     let active = true;
 
     const scheduleBlink = () => {
-      const delay = 3000 + Math.random() * 3000;
+      const delay = 3500 + Math.random() * 3000;
       blinkTimerRef.current = setTimeout(() => {
         if (!active) return;
         if (!SKIP_BLINK_EXPRESSIONS.has(expression) && !overrideExpr) {
@@ -192,7 +198,7 @@ export function Nemo({
       clearTimeout(blinkTimerRef.current);
       clearTimeout(blinkRestoreRef.current);
     };
-  }, [expression, overrideExpr]);
+  }, [expression, overrideExpr, paused]);
 
   useEffect(() => {
     return () => {
@@ -229,7 +235,6 @@ export function Nemo({
   };
 
   const mascotStyle = useAnimatedStyle(() => {
-    // Bottom-anchored breathing compensation
     const breathAnchorShift = -((breathY.value - 1) * size * 0.5);
     return {
       transform: [
@@ -244,21 +249,22 @@ export function Nemo({
 
   const shadowStyle = useAnimatedStyle(() => {
     const lift = Math.abs(floatY.value + jumpY.value);
-    const factor = Math.max(0.72, 1 - lift * 0.018);
+    const factor = Math.max(0.75, 1 - lift * 0.018);
     return {
       transform: [{ scaleX: factor }, { scaleY: factor }],
-      opacity: Math.max(0.12, 0.28 - lift * 0.008),
+      opacity: Math.max(0.1, 0.22 - lift * 0.008),
     };
   });
 
   const source = NEMO_ASSETS[activeExpression] || NEMO_ASSETS.wave;
   const frameWidth = Math.round(size * 1.32);
+  const shadowWidth = Math.round(size * 0.64);
 
   return (
     <View style={[styles.root, { width: frameWidth, height: size + 16 }, style]}>
-      {mood === 'thinking' && !reducedMotion ? <ThinkingDots size={size} /> : null}
-      {!reducedMotion ? <SparkleBurst size={size} triggerKey={sparkleKey} /> : null}
-      {!reducedMotion ? <ConfettiBurst size={size} triggerKey={confettiKey} /> : null}
+      {mood === 'thinking' && !reducedMotion && !paused ? <ThinkingDots size={size} /> : null}
+      {sparkleKey > 0 && !reducedMotion ? <SparkleBurst size={size} triggerKey={sparkleKey} /> : null}
+      {confettiKey > 0 && !reducedMotion ? <ConfettiBurst size={size} triggerKey={confettiKey} /> : null}
 
       <Pressable
         onPress={handleTap}
@@ -267,7 +273,10 @@ export function Nemo({
         accessibilityLabel={`Nemo companion looking ${activeExpression}`}
         style={styles.touchArea}
       >
-        <Animated.View style={[{ width: frameWidth, height: size }, styles.mascotBox, mascotStyle]}>
+        <Animated.View
+          renderToHardwareTextureAndroid
+          style={[{ width: frameWidth, height: size }, styles.mascotBox, mascotStyle]}
+        >
           {usePlaceholder || imageError || !source ? (
             <NemoFallbackVector size={size} expression={activeExpression} />
           ) : (
@@ -275,23 +284,27 @@ export function Nemo({
               source={source}
               style={styles.image}
               contentFit="contain"
-              autoplay
-              transition={140}
+              autoplay={!paused}
+              cachePolicy="memory-disk"
+              transition={0}
               onError={() => setImageError(true)}
             />
           )}
         </Animated.View>
       </Pressable>
 
-      {/* Soft ground shadow scaling opposite to float */}
-      <Animated.View style={[styles.shadowWrap, shadowStyle]}>
-        <Svg width={size * 0.72} height={12} viewBox="0 0 100 16">
-          <Ellipse cx="50" cy="8" rx="44" ry="6.5" fill={colors.shadow} />
-        </Svg>
-      </Animated.View>
+      {/* Lightweight ground shadow scaling opposite to float */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.groundShadow,
+          { width: shadowWidth, backgroundColor: colors.shadow },
+          shadowStyle,
+        ]}
+      />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   root: {
@@ -311,8 +324,9 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  shadowWrap: {
+  groundShadow: {
+    height: 10,
+    borderRadius: 999,
     marginTop: 2,
-    alignItems: 'center',
   },
 });

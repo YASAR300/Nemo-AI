@@ -75,4 +75,24 @@ export const profileApi = {
     const res = await apiClient.delete(`/debts/${id}`);
     return res.data;
   },
+
+  async listGoals(params) {
+    const res = await apiClient.get('/goals', { params });
+    return res.data;
+  },
+
+  async createGoal(payload) {
+    const res = await apiClient.post('/goals', payload);
+    return res.data.item;
+  },
+
+  async updateGoal(id, payload) {
+    const res = await apiClient.patch(`/goals/${id}`, payload);
+    return res.data.item;
+  },
+
+  async deleteGoal(id) {
+    const res = await apiClient.delete(`/goals/${id}`);
+    return res.data;
+  },
 };

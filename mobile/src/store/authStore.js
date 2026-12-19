@@ -4,6 +4,7 @@ import { authApi } from '@/api/authApi';
 import { normalizeApiError, registerForceLogoutHandler } from '@/api/client';
 import { queryClient } from '@/api/queryClient';
 import { signInWithNativeGoogle } from '@/utils/nativeGoogleAuth';
+import { getHasSeenIntro, setHasSeenIntro } from '@/utils/onboardingPrefs';
 import {
   clearTokens,
   getAccessToken,
@@ -33,16 +34,24 @@ export const useAuthStore = create((set, get) => ({
   profile: null,
   status: 'loading',
   isBootstrapped: false,
+  hasSeenIntro: false,
 
   bootstrap: async () => {
     try {
-      const [accessToken, refreshToken] = await Promise.all([
+      const [accessToken, refreshToken, seenIntro] = await Promise.all([
         getAccessToken(),
         getRefreshToken(),
+        getHasSeenIntro(),
       ]);
 
       if (!accessToken && !refreshToken) {
-        set({ user: null, profile: null, status: 'signedOut', isBootstrapped: true });
+        set({
+          user: null,
+          profile: null,
+          status: 'signedOut',
+          hasSeenIntro: seenIntro,
+          isBootstrapped: true,
+        });
         return;
       }
 
@@ -51,13 +60,26 @@ export const useAuthStore = create((set, get) => ({
         user: data.user,
         profile: data.profile,
         status: deriveStatus(data.profile),
+        hasSeenIntro: seenIntro,
         isBootstrapped: true,
       });
     } catch {
       await clearTokens();
       queryClient.clear();
-      set({ user: null, profile: null, status: 'signedOut', isBootstrapped: true });
+      const seenIntro = await getHasSeenIntro();
+      set({
+        user: null,
+        profile: null,
+        status: 'signedOut',
+        hasSeenIntro: seenIntro,
+        isBootstrapped: true,
+      });
     }
+  },
+
+  markIntroSeen: async () => {
+    await setHasSeenIntro(true);
+    set({ hasSeenIntro: true });
   },
 
   signUp: async ({ name, email, password }) => {

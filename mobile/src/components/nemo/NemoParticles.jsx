@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
@@ -6,7 +6,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
-  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '@/theme';
@@ -38,7 +37,7 @@ function SparkleParticle({ angleDeg, distance, color, triggerKey }) {
 /**
  * Burst of 6 radial sparkle particles played on tap reactions.
  */
-export function SparkleBurst({ size, triggerKey }) {
+export const SparkleBurst = memo(function SparkleBurst({ size, triggerKey }) {
   const { colors } = useTheme();
   const palette = [colors.accent, colors.brand, colors.blush, colors.accent, colors.brand, colors.blush];
   const dist = size * 0.56;
@@ -56,7 +55,7 @@ export function SparkleBurst({ size, triggerKey }) {
       ))}
     </View>
   );
-}
+});
 
 function ConfettiPiece({ index, total, size, triggerKey }) {
   const { colors } = useTheme();
@@ -73,16 +72,16 @@ function ConfettiPiece({ index, total, size, triggerKey }) {
     if (!triggerKey) return;
     progress.value = 0;
     progress.value = withDelay(
-      (index % 5) * 32,
-      withTiming(1, { duration: 920, easing: Easing.out(Easing.quad) })
+      (index % 4) * 32,
+      withTiming(1, { duration: 880, easing: Easing.out(Easing.quad) })
     );
   }, [triggerKey, index, progress]);
 
   const style = useAnimatedStyle(() => {
     const x = Math.cos(angle) * dist * progress.value;
-    const y = Math.sin(angle) * dist * progress.value + 22 * progress.value * progress.value;
-    const rotateDeg = progress.value * (index % 2 === 0 ? 260 : -260) + (isDiamond ? 45 : 0);
-    const scale = 0.6 + Math.sin(progress.value * Math.PI) * 0.55;
+    const y = Math.sin(angle) * dist * progress.value + 20 * progress.value * progress.value;
+    const rotateDeg = progress.value * (index % 2 === 0 ? 240 : -240) + (isDiamond ? 45 : 0);
+    const scale = 0.65 + Math.sin(progress.value * Math.PI) * 0.5;
     const opacity = progress.value < 0.68 ? 1 : Math.max(0, (1 - progress.value) / 0.32);
     return {
       opacity: triggerKey ? opacity : 0,
@@ -109,8 +108,8 @@ function ConfettiPiece({ index, total, size, triggerKey }) {
 /**
  * Celebratory confetti burst around Nemo when mood="celebrate".
  */
-export function ConfettiBurst({ size, triggerKey }) {
-  const total = 14;
+export const ConfettiBurst = memo(function ConfettiBurst({ size, triggerKey }) {
+  const total = 12;
   return (
     <View pointerEvents="none" style={styles.centerOverlay}>
       {Array.from({ length: total }).map((_, idx) => (
@@ -118,7 +117,7 @@ export function ConfettiBurst({ size, triggerKey }) {
       ))}
     </View>
   );
-}
+});
 
 function ShowerPiece({ piece, screenHeight, triggerKey }) {
   const progress = useSharedValue(0);
@@ -132,25 +131,20 @@ function ShowerPiece({ piece, screenHeight, triggerKey }) {
   }, [triggerKey, piece.delay, piece.duration, progress]);
 
   const style = useAnimatedStyle(() => {
-    const y = -36 + (screenHeight * 0.85 + 60) * progress.value;
+    const y = -32 + (screenHeight * 0.84 + 50) * progress.value;
     const x = piece.startX + Math.sin(progress.value * Math.PI * piece.swayFreq + piece.phase) * piece.swayAmp;
-    const rotate = `${piece.spinDir * progress.value * 420}deg`;
-    const flutter = 0.45 + Math.abs(Math.cos(progress.value * Math.PI * 5)) * 0.55;
+    const rotate = `${piece.spinDir * progress.value * 360}deg`;
     const fadeIn = progress.value < 0.08 ? progress.value / 0.08 : 1;
     const fadeOut = progress.value > 0.72 ? Math.max(0, (1 - progress.value) / 0.28) : 1;
     return {
       opacity: fadeIn * fadeOut * 0.92,
-      transform: [
-        { translateX: x },
-        { translateY: y },
-        { rotate },
-        { scaleY: flutter },
-      ],
+      transform: [{ translateX: x }, { translateY: y }, { rotate }],
     };
   });
 
   return (
     <Animated.View
+      renderToHardwareTextureAndroid
       style={[
         styles.showerPiece,
         {
@@ -166,13 +160,14 @@ function ShowerPiece({ piece, screenHeight, triggerKey }) {
 }
 
 /**
- * Full-screen 60fps celebratory confetti shower for the global Nemo celebrating overlay.
+ * Lightweight 60fps celebratory confetti shower for the global Nemo celebrating overlay.
  */
-export function CelebrationConfettiShower({ triggerKey }) {
+export const CelebrationConfettiShower = memo(function CelebrationConfettiShower({ triggerKey }) {
   const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
 
   const pieces = useMemo(() => {
+    const count = 18;
     const palette = [
       colors.brand,
       colors.accent,
@@ -181,9 +176,9 @@ export function CelebrationConfettiShower({ triggerKey }) {
       '#6FD39B',
       '#F7D060',
     ];
-    return Array.from({ length: 28 }).map((_, idx) => {
+    return Array.from({ length: count }).map((_, idx) => {
       const kind = idx % 3;
-      const lane = ((idx + 0.5) / 28) * Math.max(width - 28, 280);
+      const lane = ((idx + 0.5) / count) * Math.max(width - 28, 280);
       const jitter = ((idx * 37) % 24) - 12;
       return {
         id: idx,
@@ -192,10 +187,10 @@ export function CelebrationConfettiShower({ triggerKey }) {
         height: kind === 0 ? 5 : kind === 1 ? 8 : 7,
         borderRadius: kind === 1 ? 999 : 2.5,
         color: palette[idx % palette.length],
-        delay: (idx % 7) * 75,
-        duration: 2100 + (idx % 5) * 320,
-        swayAmp: 16 + (idx % 4) * 9,
-        swayFreq: 2 + (idx % 3) * 0.8,
+        delay: (idx % 6) * 70,
+        duration: 2100 + (idx % 4) * 300,
+        swayAmp: 14 + (idx % 3) * 8,
+        swayFreq: 2 + (idx % 3) * 0.7,
         phase: (idx * 0.9) % (Math.PI * 2),
         spinDir: idx % 2 === 0 ? 1 : -1,
       };
@@ -214,7 +209,7 @@ export function CelebrationConfettiShower({ triggerKey }) {
       ))}
     </View>
   );
-}
+});
 
 function OrbitDot({ delay, color, size, radiusPx }) {
   const angle = useSharedValue(0);
@@ -254,7 +249,7 @@ function OrbitDot({ delay, color, size, radiusPx }) {
 /**
  * Three small orbiting dots above Nemo when mood="thinking".
  */
-export function ThinkingDots({ size }) {
+export const ThinkingDots = memo(function ThinkingDots({ size }) {
   const { colors } = useTheme();
   const r = Math.max(20, size * 0.26);
 
@@ -265,7 +260,7 @@ export function ThinkingDots({ size }) {
       <OrbitDot delay={1460} color={colors.brandDark} size={5} radiusPx={r} />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   centerOverlay: {

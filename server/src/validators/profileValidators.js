@@ -131,7 +131,48 @@ export const onboardingCompleteSchema = {
     .object({
       mode: z.enum(['manual', 'voice', 'statement']).optional(),
       profile: updateProfileSchema.body.optional(),
+      expenseEstimates: z
+        .record(
+          z.object({
+            amount: z.coerce.number().min(0).max(999999999999).default(0),
+            na: z.boolean().optional(),
+          })
+        )
+        .optional(),
+      majorPurchase: z
+        .object({
+          name: z.string().trim().min(1).max(120),
+          targetAmount: z.coerce.number().positive().max(999999999999),
+          targetDate: dateStringSchema,
+        })
+        .nullable()
+        .optional(),
     })
     .optional()
     .default({}),
+};
+
+export const createGoalSchema = {
+  body: z.object({
+    name: z.string().trim().min(1, 'Goal name is required').max(120),
+    icon: z.string().trim().max(40).optional(),
+    color: z.string().trim().max(20).optional(),
+    targetAmount: z.coerce.number().positive('Target amount must be positive').max(999999999999),
+    currentAmount: z.coerce.number().min(0).max(999999999999).default(0),
+    targetDate: dateStringSchema,
+    monthlyContribution: z.coerce.number().min(0).max(999999999999).default(0),
+    priority: z.coerce.number().int().min(1).max(20).default(1),
+  }),
+};
+
+export const updateGoalSchema = {
+  params: uuidParam,
+  body: createGoalSchema.body
+    .extend({
+      status: z.enum(['active', 'paused', 'completed', 'archived']).optional(),
+    })
+    .partial()
+    .refine((o) => Object.keys(o).length > 0, {
+      message: 'At least one field is required',
+    }),
 };

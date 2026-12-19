@@ -4,6 +4,7 @@ import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import {
   createDebtSchema,
+  createGoalSchema,
   createIncomeSourceSchema,
   createRecurringItemSchema,
   deleteByIdSchema,
@@ -11,6 +12,7 @@ import {
   onboardingCompleteSchema,
   onboardingProgressSchema,
   updateDebtSchema,
+  updateGoalSchema,
   updateIncomeSourceSchema,
   updateProfileSchema,
   updateRecurringItemSchema,
@@ -38,6 +40,11 @@ router.get('/debts', validate(listPaginatedSchema), profileController.listDebts)
 router.post('/debts', validate(createDebtSchema), profileController.createDebt);
 router.patch('/debts/:id', validate(updateDebtSchema), profileController.updateDebt);
 router.delete('/debts/:id', validate(deleteByIdSchema), profileController.deleteDebt);
+
+router.get('/goals', validate(listPaginatedSchema), profileController.listGoals);
+router.post('/goals', validate(createGoalSchema), profileController.createGoal);
+router.patch('/goals/:id', validate(updateGoalSchema), profileController.updateGoal);
+router.delete('/goals/:id', validate(deleteByIdSchema), profileController.deleteGoal);
 
 router.patch(
   '/onboarding/progress',

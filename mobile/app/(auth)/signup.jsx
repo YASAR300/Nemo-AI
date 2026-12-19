@@ -1,10 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'expo-router';
-import { Check, Lock, Mail, ShieldCheck, User, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { Link, useRouter } from 'expo-router';
+import { Lock, Mail, ShieldCheck, User } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+} from 'react-native-reanimated';
 import { z } from 'zod';
 import { Nemo } from '@/components/nemo';
 import {
@@ -15,84 +22,155 @@ import {
   GoogleButton,
   Header,
   Input,
-  ProgressBar,
   ScreenContainer,
   Text,
   showToast,
 } from '@/components/ui';
+import { PasswordChecklist } from '@/features/auth';
 import { useAuthStore } from '@/store/authStore';
+import { useNemo } from '@/store/useNemo';
 import { useTheme } from '@/theme';
+import { triggerHaptic } from '@/utils/haptics';
 
-const signupSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').max(120),
-  email: z.string().trim().email('Enter a valid email address'),
-  password: z
-    .string()
-    .min(8, 'At least 8 characters')
-    .regex(/[A-Za-z]/, 'Must contain at least one letter')
-    .regex(/\d/, 'Must contain at least one number'),
-});
-
-function PasswordRulePill({ met, label }) {
-  const { colors, fonts, radius } = useTheme();
-  return (
-    <View
-      style={[
-        styles.rulePill,
-        {
-          backgroundColor: met ? colors.brandSoft : colors.dangerSoft,
-          borderRadius: radius.pill,
-          borderColor: met ? colors.brand : colors.danger,
-        },
-      ]}
-    >
-      {met ? (
-        <Check size={12} color={colors.brand} strokeWidth={2.8} />
-      ) : (
-        <X size={12} color={colors.danger} strokeWidth={2.8} />
-      )}
-      <Text
-        variant="caption"
-        style={{
-          fontFamily: met ? fonts.bodyBold : fonts.bodyMedium,
-          color: met ? colors.ink : colors.danger,
-        }}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
+const signupSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Please enter your full name').max(120),
+    email: z.string().trim().email('Please enter a valid email address'),
+    password: z
+      .string()
+      .min(8, 'Use at least 8 characters')
+      .regex(/[A-Za-z]/, 'Include at least one letter')
+      .regex(/\d/, 'Include at least one number'),
+    confirmPassword: z.string().min(1, 'Please confirm your password'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match yet',
+    path: ['confirmPassword'],
+  });
 
 export default function SignupScreen() {
+  const router = useRouter();
   const { colors, fonts, radius, spacing } = useTheme();
+  const reducedMotion = useReducedMotion();
   const signUp = useAuthStore((s) => s.signUp);
   const startGoogleAuth = useAuthStore((s) => s.startGoogleAuth);
+  const reactNemo = useNemo((s) => s.react);
+
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [focusedField, setFocusedField] = useState(null);
+  const [happyBurst, setHappyBurst] = useState(false);
+
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+  const confirmRef = useRef(null);
+  const prevValidRef = useRef(false);
+  const hopY = useSharedValue(0);
 
   const {
     control,
     handleSubmit,
     watch,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(signupSchema),
-    defaultValues: { name: '', email: '', password: '' },
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
+    defaultValues: { name: '', email: '', password: '', confirmPassword: '' },
   });
 
+  const nameVal = watch('name') || '';
+  const emailVal = watch('email') || '';
   const passwordVal = watch('password') || '';
-  const showPasswordRules = passwordVal.length > 0;
-  const hasLen = passwordVal.length >= 8;
-  const hasLetter = /[A-Za-z]/.test(passwordVal);
-  const hasNumber = /\d/.test(passwordVal);
-  const strength = ([hasLen, hasLetter, hasNumber].filter(Boolean).length) / 3;
+  const confirmVal = watch('confirmPassword') || '';
+
+  const isFormReady =
+    nameVal.trim().length >= 2 &&
+    /\S+@\S+\.\S+/.test(emailVal.trim()) &&
+    passwordVal.length >= 8 &&
+    /[A-Za-z]/.test(passwordVal) &&
+    /\d/.test(passwordVal) &&
+    confirmVal === passwordVal;
+
+  useEffect(() => {
+    if (isFormReady && !prevValidRef.current) {
+      triggerHaptic('success');
+      setHappyBurst(true);
+      if (!reducedMotion) {
+        hopY.value = withSequence(
+          withSpring(-14, { damping: 10, stiffness: 240 }),
+          withSpring(0, { damping: 12, stiffness: 180 })
+        );
+      }
+      const timer = setTimeout(() => setHappyBurst(false), 1200);
+      prevValidRef.current = true;
+      return () => clearTimeout(timer);
+    }
+    if (!isFormReady) {
+      prevValidRef.current = false;
+    }
+  }, [isFormReady, reducedMotion, hopY]);
+
+  const hopStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: hopY.value }],
+  }));
+
+  const isPasswordFocused =
+    focusedField === 'password' || focusedField === 'confirmPassword';
+  const nemoExpression = isPasswordFocused
+    ? 'sleeping'
+    : happyBurst || isFormReady
+      ? 'happy'
+      : focusedField === 'name' || focusedField === 'email'
+        ? 'listening'
+        : 'wave';
+
+  const nemoCaption = isPasswordFocused
+    ? 'Eyes closed for your privacy while you type your password.'
+    : isFormReady
+      ? 'Everything looks great! Ready when you are.'
+      : focusedField
+        ? 'Nemo is listening — almost set up.'
+        : 'Set up Nemo AI in under a minute. No bank login needed.';
 
   const onSubmit = async (values) => {
     try {
-      await signUp(values);
-      showToast.success('Account created!', 'Let us set up your paycheck baseline.');
+      await signUp({
+        name: values.name,
+        email: values.email,
+        password: values.password,
+      });
+      reactNemo({
+        mood: 'celebrate',
+        badge: 'WELCOME TO NEMO AI',
+        title: 'Account created!',
+        subtitle: 'Let us set up your paycheck & goals next.',
+        ctaLabel: 'Continue',
+        duration: 2100,
+      });
     } catch (err) {
-      showToast.error('Sign up failed', err.message || 'Could not create account.');
+      if (err?.code === 'EMAIL_TAKEN') {
+        setError('email', {
+          type: 'server',
+          message: err.message || 'That email is already registered.',
+        });
+        return;
+      }
+      if (err?.code === 'WEAK_PASSWORD') {
+        setError('password', {
+          type: 'server',
+          message: err.message || 'Choose a stronger password.',
+        });
+        return;
+      }
+      if (err?.code === 'VALIDATION_ERROR' && err?.details?.fieldErrors) {
+        const fieldErrs = err.details.fieldErrors;
+        if (fieldErrs.name?.[0]) setError('name', { type: 'server', message: fieldErrs.name[0] });
+        if (fieldErrs.email?.[0]) setError('email', { type: 'server', message: fieldErrs.email[0] });
+        if (fieldErrs.password?.[0]) setError('password', { type: 'server', message: fieldErrs.password[0] });
+        return;
+      }
+      showToast.error('Could not create account', err.message || 'Please check your details and try again.');
     }
   };
 
@@ -101,10 +179,16 @@ export default function SignupScreen() {
     try {
       const res = await startGoogleAuth();
       if (!res?.cancelled) {
-        showToast.success('Account ready!', 'Signed in to Nemo AI with Google.');
+        reactNemo({
+          mood: 'celebrate',
+          badge: 'GOOGLE CONNECTED',
+          title: 'Account ready!',
+          subtitle: 'Signed in to Nemo AI with Google.',
+          duration: 1900,
+        });
       }
     } catch (err) {
-      showToast.info('Google Sign-In', err.message || 'Could not start Google Sign-In.');
+      showToast.info('Google Sign-In', err.message || 'Could not start Google Sign-In right now.');
     } finally {
       setGoogleLoading(false);
     }
@@ -117,12 +201,16 @@ export default function SignupScreen() {
         <Header
           title="Create Account"
           showBack
+          onBack={() =>
+            router.canGoBack() ? router.back() : router.replace('/(auth)/login')
+          }
           right={<Badge label="Free Plan" tone="accent" />}
         />
       }
       contentContainerStyle={{ gap: spacing.lg }}
     >
-      <Animated.View entering={FadeInUp.duration(280)}>
+      {/* Interactive Nemo Watcher Strip */}
+      <Animated.View entering={FadeInDown.duration(200)}>
         <View
           style={[
             styles.companionStrip,
@@ -134,111 +222,169 @@ export default function SignupScreen() {
             },
           ]}
         >
-          <Nemo expression="happy" size={70} />
+          <Animated.View style={hopStyle}>
+            <Nemo
+              expression={nemoExpression}
+              mood={happyBurst ? 'idle' : 'idle'}
+              size={76}
+            />
+          </Animated.View>
           <View style={styles.companionText}>
             <Text variant="h3">Your money, calmer.</Text>
             <Text variant="bodySmall" muted>
-              Set up Nemo AI in under a minute. No bank login required to start.
+              {nemoCaption}
             </Text>
           </View>
         </View>
       </Animated.View>
 
-      <Card padding={spacing.lg} elevation="md">
-        <View style={{ gap: spacing.md }}>
-          <GoogleButton
-            title="Sign up with Google"
-            loading={googleLoading}
-            onPress={handleGoogleSignUp}
-          />
+      {/* Main Sign Up Card */}
+      <Animated.View entering={FadeInDown.delay(50).duration(220)}>
+        <Card padding={spacing.lg} elevation="md">
+          <View style={{ gap: spacing.md }}>
+            <GoogleButton
+              title="Sign up with Google"
+              loading={googleLoading}
+              onPress={handleGoogleSignUp}
+              accessibilityLabel="Sign up with Google"
+            />
 
-          <Divider label="or with email" />
+            <Divider label="or with email" />
 
-          <Controller
-            control={control}
-            name="name"
-            render={({ field: { value, onChange } }) => (
-              <Input
-                label="What should Nemo call you?"
-                value={value}
-                onChangeText={onChange}
-                leftIcon={<User size={18} color={colors.inkMuted} />}
-                error={errors.name?.message}
-              />
-            )}
-          />
+            <Controller
+              control={control}
+              name="name"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  label="Full name"
+                  value={value}
+                  onChangeText={onChange}
+                  autoCapitalize="words"
+                  textContentType="name"
+                  returnKeyType="next"
+                  onFocus={() => setFocusedField('name')}
+                  onBlur={() => setFocusedField((cur) => (cur === 'name' ? null : cur))}
+                  onSubmitEditing={() => emailRef.current?.focus()}
+                  leftIcon={<User size={18} color={colors.inkMuted} />}
+                  error={errors.name?.message}
+                  accessibilityLabel="Full name"
+                />
+              )}
+            />
 
-          <Controller
-            control={control}
-            name="email"
-            render={({ field: { value, onChange } }) => (
-              <Input
-                label="Email address"
-                value={value}
-                onChangeText={onChange}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                leftIcon={<Mail size={18} color={colors.inkMuted} />}
-                error={errors.email?.message}
-              />
-            )}
-          />
+            <Controller
+              control={control}
+              name="email"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  inputRef={emailRef}
+                  label="Email address"
+                  value={value}
+                  onChangeText={onChange}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  textContentType="emailAddress"
+                  returnKeyType="next"
+                  onFocus={() => setFocusedField('email')}
+                  onBlur={() => setFocusedField((cur) => (cur === 'email' ? null : cur))}
+                  onSubmitEditing={() => passwordRef.current?.focus()}
+                  leftIcon={<Mail size={18} color={colors.inkMuted} />}
+                  error={errors.email?.message}
+                  accessibilityLabel="Email address"
+                />
+              )}
+            />
 
-          <Controller
-            control={control}
-            name="password"
-            render={({ field: { value, onChange } }) => (
-              <Input
-                label="Create password"
-                value={value}
-                onChangeText={onChange}
-                secureTextEntry
-                leftIcon={<Lock size={18} color={colors.inkMuted} />}
-                error={errors.password?.message}
-              />
-            )}
-          />
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  inputRef={passwordRef}
+                  label="Password"
+                  value={value}
+                  onChangeText={onChange}
+                  secureTextEntry
+                  textContentType="newPassword"
+                  returnKeyType="next"
+                  onFocus={() => setFocusedField('password')}
+                  onBlur={() => setFocusedField((cur) => (cur === 'password' ? null : cur))}
+                  onSubmitEditing={() => confirmRef.current?.focus()}
+                  leftIcon={<Lock size={18} color={colors.inkMuted} />}
+                  error={errors.password?.message}
+                  accessibilityLabel="Create password"
+                />
+              )}
+            />
 
-          {/* Show strength bar and Cross/Check pills ONLY after user starts entering a password */}
-          {showPasswordRules ? (
-            <Animated.View entering={FadeIn.duration(180)} style={{ gap: 8 }}>
-              <ProgressBar
-                progress={strength}
-                height={6}
-                color={strength === 1 ? colors.success : colors.warning}
-              />
-              <View style={styles.rulesRow}>
-                <PasswordRulePill met={hasLen} label="8+ chars" />
-                <PasswordRulePill met={hasLetter} label="1 letter" />
-                <PasswordRulePill met={hasNumber} label="1 number" />
-              </View>
-            </Animated.View>
-          ) : null}
+            <PasswordChecklist password={passwordVal} />
 
-          <Button
-            title="Create Free Account"
-            size="lg"
-            fullWidth
-            loading={isSubmitting}
-            onPress={handleSubmit(onSubmit)}
-            style={{ marginTop: spacing.xs }}
-          />
+            <Controller
+              control={control}
+              name="confirmPassword"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  inputRef={confirmRef}
+                  label="Confirm password"
+                  value={value}
+                  onChangeText={onChange}
+                  secureTextEntry
+                  textContentType="newPassword"
+                  returnKeyType="done"
+                  onFocus={() => setFocusedField('confirmPassword')}
+                  onBlur={() =>
+                    setFocusedField((cur) => (cur === 'confirmPassword' ? null : cur))
+                  }
+                  onSubmitEditing={handleSubmit(onSubmit)}
+                  leftIcon={<Lock size={18} color={colors.inkMuted} />}
+                  error={errors.confirmPassword?.message}
+                  accessibilityLabel="Confirm password"
+                />
+              )}
+            />
 
-          <View style={styles.trustRow}>
-            <ShieldCheck size={15} color={colors.brand} />
-            <Text variant="caption" muted>
-              Encrypted session tokens stored securely on your device
+            <Button
+              title="Create Free Account"
+              size="lg"
+              fullWidth
+              loading={isSubmitting}
+              onPress={handleSubmit(onSubmit)}
+              accessibilityLabel="Create Free Account"
+              style={{ marginTop: spacing.xs }}
+            />
+
+            <Text variant="caption" align="center" muted style={styles.termsCopy}>
+              By creating an account, you agree to Nemo AI’s{' '}
+              <Text variant="caption" style={{ fontFamily: fonts.bodySemiBold, color: colors.ink }}>
+                Terms of Service
+              </Text>{' '}
+              and{' '}
+              <Text variant="caption" style={{ fontFamily: fonts.bodySemiBold, color: colors.ink }}>
+                Privacy Policy
+              </Text>
+              .
             </Text>
+
+            <View style={styles.trustRow}>
+              <ShieldCheck size={15} color={colors.brand} />
+              <Text variant="caption" muted>
+                Encrypted session tokens stored securely on your device
+              </Text>
+            </View>
           </View>
-        </View>
-      </Card>
+        </Card>
+      </Animated.View>
 
       <View style={styles.footer}>
         <Text variant="bodySmall" muted>
           Already have an account?{' '}
         </Text>
         <Link href="/(auth)/login" asChild>
-          <Pressable hitSlop={8}>
+          <Pressable
+            hitSlop={8}
+            accessibilityRole="link"
+            accessibilityLabel="Log in to existing account"
+          >
             <Text variant="bodySmall" style={{ fontFamily: fonts.bodyBold, color: colors.brand }}>
               Log in
             </Text>
@@ -253,25 +399,16 @@ const styles = StyleSheet.create({
   companionStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
     borderWidth: 1,
   },
   companionText: {
     flex: 1,
     gap: 4,
   },
-  rulesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  rulePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderWidth: 1,
+  termsCopy: {
+    lineHeight: 18,
+    paddingHorizontal: 6,
   },
   trustRow: {
     flexDirection: 'row',
@@ -284,5 +421,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    paddingBottom: 6,
   },
 });

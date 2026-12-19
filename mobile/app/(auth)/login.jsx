@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { ArrowRight, Lock, Mail, Palette, Sparkles } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -23,8 +23,8 @@ import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 
 const loginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  email: z.string().trim().email('Please enter a valid email address'),
+  password: z.string().min(1, 'Please enter your password'),
 });
 
 export default function LoginScreen() {
@@ -32,24 +32,48 @@ export default function LoginScreen() {
   const { colors, fonts, radius, shadows, spacing } = useTheme();
   const logIn = useAuthStore((s) => s.logIn);
   const startGoogleAuth = useAuthStore((s) => s.startGoogleAuth);
+
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [worriedUntil, setWorriedUntil] = useState(false);
+  const passwordRef = useRef(null);
+  const worriedTimerRef = useRef(null);
 
   const {
     control,
     handleSubmit,
     setValue,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
 
+  const triggerWorriedNemo = () => {
+    setWorriedUntil(true);
+    clearTimeout(worriedTimerRef.current);
+    worriedTimerRef.current = setTimeout(() => setWorriedUntil(false), 2600);
+  };
+
   const onSubmit = async (values) => {
     try {
       await logIn(values);
+      triggerHaptic('success');
       showToast.success('Welcome back!', 'Signed in to Nemo AI.');
     } catch (err) {
-      showToast.error('Sign in failed', err.message || 'Check your credentials.');
+      triggerHaptic('error');
+      triggerWorriedNemo();
+
+      if (err?.code === 'INVALID_CREDENTIALS' || err?.status === 401) {
+        setError('password', {
+          type: 'server',
+          message: 'That email and password did not match. Please try again.',
+        });
+        showToast.error('Check your details', 'Email or password looks incorrect.');
+        return;
+      }
+
+      showToast.error('Could not sign in', err.message || 'Please try again in a moment.');
     }
   };
 
@@ -64,9 +88,11 @@ export default function LoginScreen() {
     try {
       const res = await startGoogleAuth();
       if (!res?.cancelled) {
+        triggerHaptic('success');
         showToast.success('Signed in with Google!', 'Welcome to Nemo AI.');
       }
     } catch (err) {
+      triggerWorriedNemo();
       showToast.info('Google Sign-In', err.message || 'Could not start Google Sign-In.');
     } finally {
       setGoogleLoading(false);
@@ -80,62 +106,70 @@ export default function LoginScreen() {
       contentContainerStyle={styles.scrollBody}
     >
       {/* Editorial Pale-Mint Split Hero */}
-      <LinearGradient
-        colors={['#E8F7EF', '#F3FBF6', '#FAFBF7']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.4, y: 1 }}
-        style={[styles.heroBanner, { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }]}
-      >
-        <View
-          style={[
-            styles.decorCircle,
-            { backgroundColor: 'rgba(63, 166, 107, 0.11)' },
-          ]}
-        />
-
-        <View style={styles.topRow}>
-          <Badge label="Nemo AI" tone="brand" dot />
-          <Pressable
-            onPress={() => {
-              triggerHaptic('tap');
-              router.push('/(auth)/signup');
-            }}
-            style={({ pressed }) => [
-              styles.switchPill,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: radius.pill,
-                opacity: pressed ? 0.8 : 1,
-              },
-              shadows.sm,
+      <View>
+        <LinearGradient
+          colors={['#E8F7EF', '#F3FBF6', '#FAFBF7']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.4, y: 1 }}
+          style={[styles.heroBanner, { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl }]}
+        >
+          <View
+            style={[
+              styles.decorCircle,
+              { backgroundColor: 'rgba(63, 166, 107, 0.11)' },
             ]}
-          >
-            <Text variant="caption" style={{ fontFamily: fonts.bodyBold, color: colors.ink }}>
-              Sign up
-            </Text>
-            <ArrowRight size={13} color={colors.ink} />
-          </Pressable>
-        </View>
+          />
 
-        <View style={styles.heroSplit}>
-          <View style={styles.heroCopy}>
-            <Text variant="display" style={styles.heroTitle}>
-              {'Welcome\nback.'}
-            </Text>
-            <Text variant="bodySmall" muted>
-              Check your safe-to-spend balance and upcoming bills in seconds.
-            </Text>
+          <View style={styles.topRow}>
+            <Badge label="Nemo AI" tone="brand" dot />
+            <Pressable
+              onPress={() => {
+                triggerHaptic('tap');
+                router.push('/(auth)/signup');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Switch to Sign up"
+              style={({ pressed }) => [
+                styles.switchPill,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderRadius: radius.pill,
+                  opacity: pressed ? 0.8 : 1,
+                },
+                shadows.sm,
+              ]}
+            >
+              <Text variant="caption" style={{ fontFamily: fonts.bodyBold, color: colors.ink }}>
+                Sign up
+              </Text>
+              <ArrowRight size={13} color={colors.ink} />
+            </Pressable>
           </View>
-          <View style={styles.heroMascot}>
-            <Nemo expression="wave" size={96} />
+
+          <View style={styles.heroSplit}>
+            <View style={styles.heroCopy}>
+              <Text variant="display" style={styles.heroTitle}>
+                {'Welcome\nback.'}
+              </Text>
+              <Text variant="bodySmall" muted>
+                Check your safe-to-spend balance and upcoming bills in seconds.
+              </Text>
+            </View>
+            <View style={styles.heroMascot}>
+              <Nemo
+                expression={worriedUntil ? 'worried' : 'wave'}
+                mood={worriedUntil ? 'worried' : 'idle'}
+                size={96}
+              />
+            </View>
           </View>
-        </View>
-      </LinearGradient>
+        </LinearGradient>
+      </View>
 
       {/* Clean Elevated Form Sheet */}
       <Animated.View
-        entering={FadeInDown.duration(320)}
+        entering={FadeInDown.duration(220)}
         style={[
           styles.formPanel,
           {
@@ -161,26 +195,52 @@ export default function LoginScreen() {
                 onChangeText={onChange}
                 autoCapitalize="none"
                 keyboardType="email-address"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
                 leftIcon={<Mail size={18} color={colors.inkMuted} />}
                 error={errors.email?.message}
+                accessibilityLabel="Email address"
               />
             )}
           />
 
-          <Controller
-            control={control}
-            name="password"
-            render={({ field: { value, onChange } }) => (
-              <Input
-                label="Password"
-                value={value}
-                onChangeText={onChange}
-                secureTextEntry
-                leftIcon={<Lock size={18} color={colors.inkMuted} />}
-                error={errors.password?.message}
-              />
-            )}
-          />
+          <View style={{ gap: 6 }}>
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  inputRef={passwordRef}
+                  label="Password"
+                  value={value}
+                  onChangeText={onChange}
+                  secureTextEntry
+                  textContentType="password"
+                  returnKeyType="done"
+                  onSubmitEditing={handleSubmit(onSubmit)}
+                  leftIcon={<Lock size={18} color={colors.inkMuted} />}
+                  error={errors.password?.message}
+                  accessibilityLabel="Password"
+                />
+              )}
+            />
+
+            <Pressable
+              onPress={() => {
+                triggerHaptic('tap');
+                router.push('/(auth)/forgot-password');
+              }}
+              hitSlop={8}
+              accessibilityRole="link"
+              accessibilityLabel="Forgot password"
+              style={styles.forgotLink}
+            >
+              <Text variant="caption" style={{ fontFamily: fonts.bodyBold, color: colors.brandDark }}>
+                Forgot password?
+              </Text>
+            </Pressable>
+          </View>
 
           <Button
             title="Log In to Nemo AI"
@@ -188,6 +248,7 @@ export default function LoginScreen() {
             fullWidth
             loading={isSubmitting}
             onPress={handleSubmit(onSubmit)}
+            accessibilityLabel="Log In to Nemo AI"
             style={{ marginTop: spacing.xs }}
           />
 
@@ -197,21 +258,30 @@ export default function LoginScreen() {
             title="Continue with Google"
             loading={googleLoading}
             onPress={handleGoogleLogin}
+            accessibilityLabel="Continue with Google"
           />
 
-          <Button
-            title="Fill Demo User (demo@nemo.app)"
-            variant="secondary"
-            size="md"
-            fullWidth
-            leftIcon={<Sparkles size={16} color={colors.brand} />}
-            onPress={fillDemo}
-          />
+          {__DEV__ ? (
+            <Button
+              title="Use demo account"
+              variant="secondary"
+              size="md"
+              fullWidth
+              leftIcon={<Sparkles size={16} color={colors.brand} />}
+              onPress={fillDemo}
+              accessibilityLabel="Fill demo account credentials"
+            />
+          ) : null}
 
           <View style={styles.bottomActions}>
             <Pressable
-              onPress={() => router.push('/(auth)/signup')}
+              onPress={() => {
+                triggerHaptic('tap');
+                router.push('/(auth)/signup');
+              }}
               hitSlop={8}
+              accessibilityRole="link"
+              accessibilityLabel="New here? Create an account"
             >
               <Text variant="bodySmall" muted>
                 New here?{' '}
@@ -221,16 +291,35 @@ export default function LoginScreen() {
               </Text>
             </Pressable>
 
-            <Pressable
-              onPress={() => router.push('/dev/design-system')}
-              hitSlop={8}
-              style={styles.dsLink}
-            >
-              <Palette size={14} color={colors.inkMuted} />
-              <Text variant="caption" muted>
-                Design System
-              </Text>
-            </Pressable>
+            {__DEV__ ? (
+              <View style={styles.devLinksRow}>
+                <Pressable
+                  onPress={() => router.push('/(auth)/intro')}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Preview Intro Carousel"
+                  style={styles.dsLink}
+                >
+                  <Sparkles size={14} color={colors.inkMuted} />
+                  <Text variant="caption" muted>
+                    Preview Intro
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => router.push('/dev/design-system')}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Design System showcase"
+                  style={styles.dsLink}
+                >
+                  <Palette size={14} color={colors.inkMuted} />
+                  <Text variant="caption" muted>
+                    Design System
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
         </View>
       </Animated.View>
@@ -297,10 +386,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     marginTop: -12,
   },
+  forgotLink: {
+    alignSelf: 'flex-end',
+    paddingVertical: 2,
+    paddingHorizontal: 2,
+  },
   bottomActions: {
-    marginTop: 8,
     alignItems: 'center',
     gap: 12,
+    marginTop: 4,
+  },
+  devLinksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 18,
   },
   dsLink: {
     flexDirection: 'row',

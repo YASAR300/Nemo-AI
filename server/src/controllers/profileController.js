@@ -1,3 +1,4 @@
+import * as goalService from '../services/goalService.js';
 import * as profileService from '../services/profileService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { buildPaginatedResponse, parsePagination } from '../utils/pagination.js';
@@ -87,5 +88,26 @@ export const updateOnboardingProgress = asyncHandler(async (req, res) => {
 
 export const completeOnboarding = asyncHandler(async (req, res) => {
   const data = await profileService.completeOnboarding(req.user.id, req.body);
+  return res.status(200).json(data);
+});
+
+export const listGoals = asyncHandler(async (req, res) => {
+  const pagination = parsePagination(req.query);
+  const { items, total } = await goalService.listGoals(req.user.id, pagination);
+  return res.status(200).json(buildPaginatedResponse(items, total, pagination));
+});
+
+export const createGoal = asyncHandler(async (req, res) => {
+  const item = await goalService.createGoal(req.user.id, req.body);
+  return res.status(201).json({ item });
+});
+
+export const updateGoal = asyncHandler(async (req, res) => {
+  const item = await goalService.updateGoal(req.user.id, req.params.id, req.body);
+  return res.status(200).json({ item });
+});
+
+export const deleteGoal = asyncHandler(async (req, res) => {
+  const data = await goalService.deleteGoal(req.user.id, req.params.id);
   return res.status(200).json(data);
 });

@@ -37,6 +37,10 @@ export function Input({
   leftIcon,
   rightIcon,
   editable = true,
+  inputRef,
+  onFocus,
+  onBlur,
+  accessibilityLabel,
   style,
   inputStyle,
   ...rest
@@ -127,15 +131,23 @@ export function Input({
           ) : null}
 
           <TextInput
+            ref={inputRef}
             value={value}
             onChangeText={onChangeText}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
+            onFocus={(e) => {
+              setFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setFocused(false);
+              onBlur?.(e);
+            }}
             editable={editable}
             placeholder={isFloated ? placeholder : ''}
             placeholderTextColor={colors.inkMuted}
             secureTextEntry={hidden}
             selectionColor={colors.brandDark}
+            accessibilityLabel={accessibilityLabel || label}
             style={[
               styles.input,
               {

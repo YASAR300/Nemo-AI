@@ -19,11 +19,16 @@ export function ScreenContainer({
   edges = ['top', 'left', 'right'],
   header,
   paddingHorizontal,
+  maxWidth = 520,
   contentContainerStyle,
   style,
 }) {
   const { colors, spacing } = useTheme();
   const hPad = typeof paddingHorizontal === 'number' ? paddingHorizontal : spacing.lg;
+
+  const tabletWrapStyle = maxWidth
+    ? { width: '100%', maxWidth, alignSelf: 'center', flexGrow: 1 }
+    : { width: '100%', flexGrow: 1 };
 
   const content = scroll ? (
     keyboardAware ? (
@@ -37,7 +42,7 @@ export function ScreenContainer({
           contentContainerStyle,
         ]}
       >
-        {children}
+        <View style={tabletWrapStyle}>{children}</View>
       </KeyboardAwareScrollView>
     ) : (
       <ScrollView
@@ -49,11 +54,13 @@ export function ScreenContainer({
           contentContainerStyle,
         ]}
       >
-        {children}
+        <View style={tabletWrapStyle}>{children}</View>
       </ScrollView>
     )
   ) : (
-    <View style={[styles.flex, { paddingHorizontal: hPad }, contentContainerStyle]}>{children}</View>
+    <View style={[styles.flex, { paddingHorizontal: hPad }, tabletWrapStyle, contentContainerStyle]}>
+      {children}
+    </View>
   );
 
   return (

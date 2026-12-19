@@ -22,4 +22,8 @@ export const queryKeys = {
     all: ['debts'],
     list: (params) => ['debts', 'list', params || {}],
   },
+  goals: {
+    all: ['goals'],
+    list: (params) => ['goals', 'list', params || {}],
+  },
 };
