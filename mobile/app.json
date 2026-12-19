@@ -54,7 +54,8 @@
         }
       ],
       "react-native-blob-util",
-      "expo-speech-recognition"
+      "expo-speech-recognition",
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": false

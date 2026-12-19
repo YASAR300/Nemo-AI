@@ -17,4 +17,11 @@ export const onboardingApi = {
     });
     return res.data;
   },
+
+  async synthesizeVoice(payload) {
+    const res = await apiClient.post('/onboarding/voice/tts', payload, {
+      timeout: 24000,
+    });
+    return res.data;
+  },
 };

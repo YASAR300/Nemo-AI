@@ -17,6 +17,7 @@ import {
   updateProfileSchema,
   updateRecurringItemSchema,
   voiceOnboardingTurnSchema,
+  voiceTtsSchema,
 } from '../validators/profileValidators.js';
 
 const router = Router();
@@ -61,6 +62,11 @@ router.post(
   '/onboarding/voice/turn',
   validate(voiceOnboardingTurnSchema),
   profileController.voiceOnboardingTurn
+);
+router.post(
+  '/onboarding/voice/tts',
+  validate(voiceTtsSchema),
+  profileController.voiceOnboardingTts
 );
 
 export default router;

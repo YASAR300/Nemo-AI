@@ -187,3 +187,12 @@ export const voiceOnboardingTurnSchema = {
     reset: z.boolean().optional().default(false),
   }),
 };
+
+export const voiceTtsSchema = {
+  body: z.object({
+    text: z.string().trim().min(1, 'Text is required').max(500),
+    locale: z.enum(['en-IN', 'hi-IN', 'hinglish']).optional().default('en-IN'),
+    speaker: z.string().trim().max(40).optional(),
+    styleInstruct: z.string().trim().max(200).optional(),
+  }),
+};

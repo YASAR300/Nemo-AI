@@ -4,6 +4,7 @@ import { env } from '../../config/env.js';
 import { query, withTransaction } from '../../db/pool.js';
 import { AppError } from '../../utils/errors.js';
 import { roundMoney } from '../../utils/money.js';
+import { callGroqChatJson, isGroqConfigured } from '../llm/groqClient.js';
 import { getFinancialProfile } from '../profileService.js';
 import { extractOnboardingFactsDeterministic } from './voiceNlu.js';
 
@@ -81,9 +82,13 @@ const LlmVoiceTurnSchema = z.object({
   done: z.boolean().default(false),
 });
 
-function isLlmConfigured() {
+function isAnthropicConfigured() {
   const key = String(env.ANTHROPIC_API_KEY || '').trim();
   return Boolean(key && !key.startsWith('your_') && key.startsWith('sk-'));
+}
+
+function isLlmConfigured() {
+  return isGroqConfigured() || isAnthropicConfigured();
 }
 
 function formatInrShort(val) {
@@ -395,9 +400,6 @@ async function persistExtractedFacts(userId, extracted, nextTopic) {
 }
 
 async function callLlmVoiceTurn({ transcript, locale, session, fp, deterministicHints }) {
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  const model = env.LLM_MODEL_FAST || 'claude-haiku-4-5-20251001';
-
   const systemPrompt = `You are Nemo, a warm, concise AI finance companion guiding a user through financial onboarding in voice mode.
 Return ONLY strict JSON matching:
 {
@@ -423,7 +425,7 @@ Rules:
 - Understand Indian numbers (60k=60000, 1.2 lakh=120000, 1.5 crore=15000000, ek lakh=100000, pachas hazaar=50000) and Hinglish/Hindi.
 - Never invent values. Unknown answers are skipped.
 - Handle corrections ("no make it 16k") cleanly against pending confirmation or last value.
-- Match locale "${locale}": respond naturally in Hindi/Hinglish if hi-IN, warm Indian English if en-IN.`;
+- Match locale "${locale}": respond naturally in Hindi/Hinglish if hi-IN or hinglish, warm Indian English if en-IN.`;
 
   const contextSummary = {
     activeTopic: session.active_topic,
@@ -448,6 +450,40 @@ Rules:
     },
   ];
 
+  // Prefer Groq (Qwen 3.8 27B) when GROQ_API_KEY is available for ultra-low latency
+  if (isGroqConfigured()) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const rawJson = await callGroqChatJson({
+          systemPrompt,
+          messages,
+          model: env.GROQ_MODEL_FAST || 'qwen/qwen3.8-27b',
+          temperature: 0.2,
+          maxTokens: 700,
+        });
+        return LlmVoiceTurnSchema.parse(rawJson);
+      } catch (err) {
+        const isFormatErr = err instanceof SyntaxError || err instanceof z.ZodError;
+        if (!isFormatErr || attempt === 1) {
+          if (!isAnthropicConfigured()) throw err;
+          break;
+        }
+        messages = [
+          ...messages,
+          {
+            role: 'user',
+            content: 'Invalid JSON schema. Output ONLY valid JSON matching the exact schema.',
+          },
+        ];
+      }
+    }
+  }
+
+  if (!isAnthropicConfigured()) return null;
+
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const model = env.LLM_MODEL_FAST || 'claude-haiku-4-5-20251001';
+
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const resp = await client.messages.create({
@@ -461,8 +497,7 @@ Rules:
       const rawText = resp.content?.find((b) => b.type === 'text')?.text || '';
       const fenced = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
       const jsonText = fenced ? fenced[1] : rawText.slice(rawText.indexOf('{'), rawText.lastIndexOf('}') + 1);
-      const parsed = LlmVoiceTurnSchema.parse(JSON.parse(jsonText));
-      return parsed;
+      return LlmVoiceTurnSchema.parse(JSON.parse(jsonText));
     } catch (err) {
       const isFormatErr = err instanceof SyntaxError || err instanceof z.ZodError;
       if (!isFormatErr || attempt === 1) throw err;

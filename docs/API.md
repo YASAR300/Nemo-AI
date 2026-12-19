@@ -385,7 +385,7 @@ curl -s -X POST http://localhost:4000/api/v1/statements/<STATEMENT_ID>/confirm \
 ## Voice Onboarding ("Talk to Nemo")
 
 ### `POST /api/v1/onboarding/voice/turn`
-Process one conversational turn (`en-IN`, `hi-IN`, or `hinglish`), persisting confirmed facts into onboarding tables (`source: 'onboarding_estimate'`) and returning `{ assistantText, extracted, capturedChips, nextTopic, needsConfirmation, done, financialProfile }`.
+Process one conversational turn (`en-IN`, `hi-IN`, or `hinglish`) via Groq (`qwen/qwen3.8-27b`) / Anthropic / deterministic NLU, persisting confirmed facts into onboarding tables (`source: 'onboarding_estimate'`) and returning `{ assistantText, extracted, capturedChips, nextTopic, needsConfirmation, done, financialProfile }`.
 ```bash
 curl -s -X POST http://localhost:4000/api/v1/onboarding/voice/turn \
   -H "Authorization: Bearer <ACCESS_TOKEN>" \
@@ -394,6 +394,18 @@ curl -s -X POST http://localhost:4000/api/v1/onboarding/voice/turn \
     "sessionId": "voice-session-1",
     "locale": "en-IN",
     "transcript": "I earn 60k, rent is 15k and I pay 5k EMI"
+  }'
+```
+
+### `POST /api/v1/onboarding/voice/tts`
+Synthesize Nemo's spoken line using `Qwen3-TTS` (primary) with `Groq Orpheus` / on-device fallback. Returns `{ provider, speaker, mimeType, audioUrl, audioBase64, fallback }`.
+```bash
+curl -s -X POST http://localhost:4000/api/v1/onboarding/voice/tts \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "text": "Got it, 60,000 a month! What about monthly bills?",
+    "locale": "en-IN"
   }'
 ```
 

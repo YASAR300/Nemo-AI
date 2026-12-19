@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { AppError } from '../../utils/errors.js';
+import { callGroqChatJson, isGroqConfigured } from '../llm/groqClient.js';
 import { parseStatementAmount, parseStatementDate } from './parsers.js';
 
 const LlmTxItemSchema = z.object({
@@ -33,13 +34,17 @@ const LlmBatchCategorySchema = z.object({
   ),
 });
 
-export function isLlmConfigured() {
+function isAnthropicConfigured() {
   const key = String(env.ANTHROPIC_API_KEY || '').trim();
   return Boolean(key && !key.startsWith('your_') && key.startsWith('sk-'));
 }
 
+export function isLlmConfigured() {
+  return isAnthropicConfigured() || isGroqConfigured();
+}
+
 function getAnthropicClient() {
-  if (!isLlmConfigured()) {
+  if (!isAnthropicConfigured()) {
     throw new AppError({
       statusCode: 503,
       code: 'AI_UNAVAILABLE',
@@ -62,6 +67,44 @@ function extractJsonText(rawText) {
 }
 
 async function callFastModelForJson({ contentBlocks, schema, systemPrompt }) {
+  const hasDocumentBlock = Array.isArray(contentBlocks) && contentBlocks.some((b) => b?.type === 'document');
+  const textPrompt = Array.isArray(contentBlocks)
+    ? contentBlocks
+        .filter((b) => b?.type === 'text')
+        .map((b) => b.text)
+        .join('\n')
+    : String(contentBlocks || '');
+
+  // If text-only and Groq is configured (and Anthropic missing or used as fast fallback)
+  if (!hasDocumentBlock && isGroqConfigured() && !isAnthropicConfigured()) {
+    let groqMessages = [{ role: 'user', content: textPrompt }];
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const parsedJson = await callGroqChatJson({
+          systemPrompt,
+          messages: groqMessages,
+          model: env.GROQ_MODEL_FAST || 'qwen/qwen3.8-27b',
+          temperature: 0,
+          maxTokens: 3200,
+        });
+        return schema.parse(parsedJson);
+      } catch (err) {
+        const isParseOrSchema = err instanceof SyntaxError || err instanceof z.ZodError;
+        if (!isParseOrSchema || attempt === 1) {
+          throw new AppError({
+            statusCode: 503,
+            code: 'AI_UNAVAILABLE',
+            message: 'Nemo AI extraction service is temporarily unavailable. Please retry in a moment.',
+          });
+        }
+        groqMessages = [
+          ...groqMessages,
+          { role: 'user', content: 'Return ONLY a single valid JSON object matching the schema.' },
+        ];
+      }
+    }
+  }
+
   const client = getAnthropicClient();
   const model = env.LLM_MODEL_FAST || 'claude-haiku-4-5-20251001';
 
