@@ -419,3 +419,52 @@ Returns all monthly financial aggregates, category breakdowns, category budgets,
 curl -s "http://localhost:4000/api/v1/dashboard?month=2026-03" \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
+
+---
+
+## Transactions, Budgets & Goals (Step 9)
+
+### `GET /api/v1/transactions` & `GET /api/v1/transactions/summary`
+Cursor-paginated ledger (`type`, `categorySlug`, `dateFrom`, `dateTo`, `search`, `minAmount`, `maxAmount`, `sort`, `cursor`, `limit`) and period summary (`range=week|month|3m|custom`).
+```bash
+curl -s "http://localhost:4000/api/v1/transactions?type=expense&limit=20" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s "http://localhost:4000/api/v1/transactions/summary?range=month&type=expense" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `POST /api/v1/transactions`, `PATCH /api/v1/transactions/:id`, `DELETE /api/v1/transactions/:id`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/transactions \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "type": "expense", "amount": 450, "categorySlug": "dining", "description": "Coffee & lunch", "repeats": false }'
+```
+
+### `POST /api/v1/income-sources/:id/mark-received`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/income-sources/<SOURCE_ID>/mark-received \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+### `GET /api/v1/budgets?month=YYYY-MM`, `GET /api/v1/budgets/suggest`, `PUT /api/v1/budgets/:month`
+```bash
+curl -s "http://localhost:4000/api/v1/budgets?month=2026-12" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s "http://localhost:4000/api/v1/budgets/suggest?month=2026-12" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s -X PUT http://localhost:4000/api/v1/budgets/2026-12 \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "totalAmount": 25000, "categories": [{ "categorySlug": "dining", "allocatedAmount": 4000 }] }'
+```
+
+### `POST /api/v1/goals/:id/contributions`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/goals/<GOAL_ID>/contributions \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "amount": 2500, "note": "Monthly save" }'
+```

@@ -36,6 +36,11 @@ export const profileApi = {
     return res.data;
   },
 
+  async markIncomeReceived(id, payload = {}) {
+    const res = await apiClient.post(`/income-sources/${id}/mark-received`, payload);
+    return res.data;
+  },
+
   async listRecurringItems(params) {
     const res = await apiClient.get('/recurring-items', { params });
     return res.data;

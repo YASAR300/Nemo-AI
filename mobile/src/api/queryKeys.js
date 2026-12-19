@@ -35,4 +35,17 @@ export const queryKeys = {
     all: ['dashboard'],
     month: (month) => ['dashboard', month || 'current'],
   },
+  transactions: {
+    all: ['transactions'],
+    list: (filters) => ['transactions', 'list', filters || {}],
+    summary: (params) => ['transactions', 'summary', params || {}],
+  },
+  budgets: {
+    all: ['budgets'],
+    month: (month) => ['budgets', 'month', month || 'current'],
+    suggest: (month) => ['budgets', 'suggest', month || 'current'],
+  },
+  insights: {
+    all: ['insights'],
+  },
 };

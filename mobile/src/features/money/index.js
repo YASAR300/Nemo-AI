@@ -1,5 +1,12 @@
 export { AddCashflowSheet } from './AddCashflowSheet';
+export { AddExpenseSheet } from './AddExpenseSheet';
+export { AddIncomeSheet } from './AddIncomeSheet';
 export { CashflowStreamsSection } from './CashflowStreamsSection';
+export { CustomRangeSheet } from './CustomRangeSheet';
+export { ExpectedIncomeCard } from './ExpectedIncomeCard';
 export { MoneyHeroCard } from './MoneyHeroCard';
 export { RecentTransactionsPreview } from './RecentTransactionsPreview';
 export { StatementsSection } from './StatementsSection';
+export { TransactionActionSheet } from './TransactionActionSheet';
+export { TransactionRowItem } from './TransactionRowItem';
+export { TransactionSummaryHeader } from './TransactionSummaryHeader';

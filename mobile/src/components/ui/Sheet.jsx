@@ -1,4 +1,9 @@
-import { BottomSheetBackdrop, BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
+import {
+  BottomSheetBackdrop,
+  BottomSheetModal,
+  BottomSheetScrollView,
+  BottomSheetView,
+} from '@gorhom/bottom-sheet';
 import { forwardRef, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +19,7 @@ import { Text } from './Text';
  * @param {import('react').ReactNode} props.children
  */
 export const Sheet = forwardRef(function Sheet(
-  { title, subtitle, snapPoints, children, onDismiss, ...rest },
+  { title, subtitle, snapPoints, scrollable = false, children, onDismiss, ...rest },
   ref
 ) {
   const { colors, radius, spacing } = useTheme();
@@ -53,27 +58,53 @@ export const Sheet = forwardRef(function Sheet(
       }}
       {...rest}
     >
-      <BottomSheetView
-        style={[
-          styles.content,
-          {
-            paddingHorizontal: spacing.lg,
-            paddingBottom: Math.max(insets.bottom, spacing.lg),
-          },
-        ]}
-      >
-        {title ? (
-          <View style={[styles.header, { marginBottom: spacing.base }]}>
-            <Text variant="h3">{title}</Text>
-            {subtitle ? (
-              <Text variant="bodySmall" muted>
-                {subtitle}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-        {children}
-      </BottomSheetView>
+      {scrollable ? (
+        <BottomSheetScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingHorizontal: spacing.lg,
+              paddingBottom: Math.max(insets.bottom, spacing.lg) + 12,
+            },
+          ]}
+        >
+          {title ? (
+            <View style={[styles.header, { marginBottom: spacing.base }]}>
+              <Text variant="h3">{title}</Text>
+              {subtitle ? (
+                <Text variant="bodySmall" muted>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+          {children}
+        </BottomSheetScrollView>
+      ) : (
+        <BottomSheetView
+          style={[
+            styles.content,
+            {
+              paddingHorizontal: spacing.lg,
+              paddingBottom: Math.max(insets.bottom, spacing.lg),
+            },
+          ]}
+        >
+          {title ? (
+            <View style={[styles.header, { marginBottom: spacing.base }]}>
+              <Text variant="h3">{title}</Text>
+              {subtitle ? (
+                <Text variant="bodySmall" muted>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+          {children}
+        </BottomSheetView>
+      )}
     </BottomSheetModal>
   );
 });

@@ -1,8 +1,9 @@
 import { query, withTransaction } from '../db/pool.js';
 import { AppError } from '../utils/errors.js';
-import { roundMoney, toMonthlyAmount } from '../utils/money.js';
+import { advanceDateByFrequency, formatPgDate, roundMoney, toMonthlyAmount } from '../utils/money.js';
 import { formatProfile, formatUser } from './authService.js';
 import { formatGoal } from './goalService.js';
+import { onFinancialMutation } from './spendingAlerts.js';
 
 function formatIncomeSource(row) {
   return {
@@ -14,7 +15,7 @@ function formatIncomeSource(row) {
     frequency: row.frequency,
     monthlyEquivalent: toMonthlyAmount(row.amount, row.frequency),
     isPrimary: row.is_primary,
-    nextPayDate: row.next_pay_date,
+    nextPayDate: formatPgDate(row.next_pay_date),
     source: row.source,
     isActive: row.is_active,
     createdAt: row.created_at,
@@ -326,7 +327,85 @@ export async function deleteIncomeSource(userId, id) {
   if (!res.rows[0]) {
     throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Income source not found' });
   }
+  await onFinancialMutation({ userId, entity: 'income_source', action: 'delete' });
   return { deleted: true, id };
+}
+
+function mapIncomeTypeToCategorySlug(type) {
+  if (type === 'salary') return 'salary';
+  if (type === 'freelance') return 'freelance';
+  if (type === 'business') return 'business';
+  if (type === 'investment' || type === 'dividend') return 'investments';
+  return 'other_income';
+}
+
+export async function markIncomeReceived(userId, id, payload = {}) {
+  const result = await withTransaction(async (client) => {
+    const srcRes = await client.query(
+      'SELECT * FROM income_sources WHERE id = $1 AND user_id = $2 LIMIT 1',
+      [id, userId]
+    );
+    const src = srcRes.rows[0];
+    if (!src) {
+      throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'Income source not found' });
+    }
+
+    const amount = roundMoney(payload.amount !== undefined ? payload.amount : src.amount);
+    if (amount <= 0) {
+      throw new AppError({ statusCode: 400, code: 'VALIDATION_ERROR', message: 'Income amount must be greater than 0' });
+    }
+
+    const occurredOn = payload.occurredOn || formatPgDate(new Date());
+    const catSlug = mapIncomeTypeToCategorySlug(src.type);
+    const catRes = await client.query(
+      'SELECT id FROM categories WHERE slug = $1 AND (user_id IS NULL OR user_id = $2) ORDER BY user_id NULLS LAST LIMIT 1',
+      [catSlug, userId]
+    );
+    const categoryId = catRes.rows[0]?.id || null;
+
+    const txRes = await client.query(
+      `INSERT INTO transactions (user_id, type, amount, category_id, description, merchant, note, occurred_on, source)
+       VALUES ($1, 'income', $2, $3, $4, $5, $6, $7, 'manual')
+       RETURNING *`,
+      [
+        userId,
+        amount,
+        categoryId,
+        src.name,
+        src.name,
+        payload.note || null,
+        occurredOn,
+      ]
+    );
+
+    const nextDate =
+      src.frequency === 'one_time'
+        ? null
+        : advanceDateByFrequency(src.next_pay_date ? formatPgDate(src.next_pay_date) : occurredOn, src.frequency);
+    const nextActive = src.frequency === 'one_time' ? false : src.is_active;
+
+    const updRes = await client.query(
+      `UPDATE income_sources
+       SET next_pay_date = $1, is_active = $2, updated_at = now()
+       WHERE id = $3 AND user_id = $4
+       RETURNING *`,
+      [nextDate, nextActive, id, userId]
+    );
+
+    return {
+      incomeSource: formatIncomeSource(updRes.rows[0]),
+      transaction: {
+        id: txRes.rows[0].id,
+        type: 'income',
+        amount,
+        description: src.name,
+        occurredOn,
+      },
+    };
+  });
+
+  await onFinancialMutation({ userId, entity: 'income_source', action: 'mark_received', type: 'income' });
+  return result;
 }
 
 // Recurring Items CRUD

@@ -8,7 +8,9 @@ import {
   createIncomeSourceSchema,
   createRecurringItemSchema,
   deleteByIdSchema,
+  goalContributionSchema,
   listPaginatedSchema,
+  markIncomeReceivedSchema,
   onboardingCompleteSchema,
   onboardingProgressSchema,
   updateDebtSchema,
@@ -32,6 +34,11 @@ router.get('/income-sources', validate(listPaginatedSchema), profileController.l
 router.post('/income-sources', validate(createIncomeSourceSchema), profileController.createIncomeSource);
 router.patch('/income-sources/:id', validate(updateIncomeSourceSchema), profileController.updateIncomeSource);
 router.delete('/income-sources/:id', validate(deleteByIdSchema), profileController.deleteIncomeSource);
+router.post(
+  '/income-sources/:id/mark-received',
+  validate(markIncomeReceivedSchema),
+  profileController.markIncomeReceived
+);
 
 router.get('/recurring-items', validate(listPaginatedSchema), profileController.listRecurringItems);
 router.post('/recurring-items', validate(createRecurringItemSchema), profileController.createRecurringItem);
@@ -45,8 +52,14 @@ router.delete('/debts/:id', validate(deleteByIdSchema), profileController.delete
 
 router.get('/goals', validate(listPaginatedSchema), profileController.listGoals);
 router.post('/goals', validate(createGoalSchema), profileController.createGoal);
+router.get('/goals/:id', validate(deleteByIdSchema), profileController.getGoalDetails);
 router.patch('/goals/:id', validate(updateGoalSchema), profileController.updateGoal);
 router.delete('/goals/:id', validate(deleteByIdSchema), profileController.deleteGoal);
+router.post(
+  '/goals/:id/contributions',
+  validate(goalContributionSchema),
+  profileController.addGoalContribution
+);
 
 router.patch(
   '/onboarding/progress',

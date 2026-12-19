@@ -41,6 +41,11 @@ export const deleteIncomeSource = asyncHandler(async (req, res) => {
   return res.status(200).json(data);
 });
 
+export const markIncomeReceived = asyncHandler(async (req, res) => {
+  const data = await profileService.markIncomeReceived(req.user.id, req.params.id, req.body);
+  return res.status(201).json(data);
+});
+
 export const listRecurringItems = asyncHandler(async (req, res) => {
   const pagination = parsePagination(req.query);
   const { items, total } = await profileService.listRecurringItems(req.user.id, pagination);
@@ -122,4 +127,14 @@ export const updateGoal = asyncHandler(async (req, res) => {
 export const deleteGoal = asyncHandler(async (req, res) => {
   const data = await goalService.deleteGoal(req.user.id, req.params.id);
   return res.status(200).json(data);
+});
+
+export const getGoalDetails = asyncHandler(async (req, res) => {
+  const data = await goalService.getGoalWithContributions(req.user.id, req.params.id);
+  return res.status(200).json(data);
+});
+
+export const addGoalContribution = asyncHandler(async (req, res) => {
+  const data = await goalService.addGoalContribution(req.user.id, req.params.id, req.body);
+  return res.status(201).json(data);
 });

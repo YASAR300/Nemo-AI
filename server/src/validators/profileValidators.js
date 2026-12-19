@@ -57,17 +57,39 @@ export const createIncomeSourceSchema = {
   body: z.object({
     name: z.string().trim().min(1, 'Name is required').max(120),
     type: z
-      .enum(['salary', 'freelance', 'business', 'rental', 'dividend', 'bonus', 'other'])
+      .enum([
+        'salary',
+        'freelance',
+        'business',
+        'rental',
+        'dividend',
+        'investment',
+        'gift',
+        'bonus',
+        'other',
+      ])
       .default('salary'),
     amount: z.coerce.number().min(0).max(999999999999),
     frequency: z
-      .enum(['weekly', 'biweekly', 'monthly', 'quarterly', 'yearly', 'irregular'])
+      .enum(['one_time', 'weekly', 'biweekly', 'monthly', 'quarterly', 'yearly', 'irregular'])
       .default('monthly'),
     isPrimary: z.boolean().default(false),
     nextPayDate: dateStringSchema,
     source: z.enum(['onboarding_estimate', 'manual', 'statement']).default('manual'),
     isActive: z.boolean().default(true),
   }),
+};
+
+export const markIncomeReceivedSchema = {
+  params: uuidParam,
+  body: z
+    .object({
+      amount: z.coerce.number().positive('Amount must be greater than 0').max(999999999999).optional(),
+      occurredOn: dateStringSchema,
+      note: z.string().trim().max(300).optional(),
+    })
+    .optional()
+    .default({}),
 };
 
 export const updateIncomeSourceSchema = {
@@ -176,6 +198,17 @@ export const updateGoalSchema = {
     .refine((o) => Object.keys(o).length > 0, {
       message: 'At least one field is required',
     }),
+};
+
+export const goalContributionSchema = {
+  params: uuidParam,
+  body: z.object({
+    amount: z.coerce
+      .number()
+      .refine((v) => Number.isFinite(v) && v !== 0, 'Amount must be non-zero'),
+    note: z.string().trim().max(300).nullable().optional(),
+    contributedOn: dateStringSchema,
+  }),
 };
 
 export const voiceOnboardingTurnSchema = {

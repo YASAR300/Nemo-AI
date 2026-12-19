@@ -100,11 +100,13 @@ export default function DashboardHomeScreen() {
         router.navigate('/(tabs)/nemo');
         return;
       }
-      if (actionKey === 'expense' || actionKey === 'income') {
-        showToast.info(
-          'Transaction composer in Step 9',
-          'For now, upload a bank PDF statement to import transactions automatically.'
-        );
+      if (actionKey === 'expense') {
+        router.push({ pathname: '/(tabs)/money', params: { action: 'add_expense' } });
+        return;
+      }
+      if (actionKey === 'income') {
+        router.push({ pathname: '/(tabs)/money', params: { action: 'add_income' } });
+        return;
       }
     },
     [router]

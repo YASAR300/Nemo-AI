@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import authRoutes from './authRoutes.js';
+import budgetRoutes from './budgetRoutes.js';
 import dashboardRoutes from './dashboardRoutes.js';
 import healthRoutes from './healthRoutes.js';
 import profileRoutes from './profileRoutes.js';
 import statementRoutes from './statementRoutes.js';
+import transactionRoutes from './transactionRoutes.js';
 
 const router = Router();
 
@@ -19,9 +21,11 @@ apiV1.get('/', (_req, res) => {
 });
 
 apiV1.use('/auth', authRoutes);
+apiV1.use('/', budgetRoutes);
 apiV1.use('/', dashboardRoutes);
 apiV1.use('/', profileRoutes);
 apiV1.use('/', statementRoutes);
+apiV1.use('/', transactionRoutes);
 
 router.use('/api/v1', apiV1);
 
