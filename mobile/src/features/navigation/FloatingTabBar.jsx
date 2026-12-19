@@ -202,7 +202,7 @@ const CenterNemoButton = memo(function CenterNemoButton({ isFocused, hasInsight,
 /**
  * Custom floating 5-tab navigation bar with concentric focus pill and raised Nemo orb.
  */
-export function FloatingTabBar({ state, navigation }) {
+export function FloatingTabBar({ state, emitter, navigateToTab, navigation }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const hasNewInsight = useTabBarStore((s) => s.hasNewInsight);
@@ -237,22 +237,40 @@ export function FloatingTabBar({ state, navigation }) {
             const isFocused = state.index === index;
 
             const onPress = () => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
-              if (!isFocused && !event.defaultPrevented) {
+              const event = emitter
+                ? emitter.emit({
+                    type: 'tabPress',
+                    target: route.key,
+                    canPreventDefault: true,
+                  })
+                : navigation?.emit?.({
+                    type: 'tabPress',
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+
+              if (!isFocused && !event?.defaultPrevented) {
                 if (!cfg.isCenter) triggerHaptic('select');
-                navigation.navigate(route.name, route.params);
+                if (typeof navigateToTab === 'function') {
+                  navigateToTab(route.key);
+                } else {
+                  navigation?.navigate?.(route.name, route.params);
+                }
               }
             };
 
             const onLongPress = () => {
-              navigation.emit({
-                type: 'tabLongPress',
-                target: route.key,
-              });
+              if (emitter) {
+                emitter.emit({
+                  type: 'tabLongPress',
+                  target: route.key,
+                });
+              } else {
+                navigation?.emit?.({
+                  type: 'tabLongPress',
+                  target: route.key,
+                });
+              }
             };
 
             if (cfg.isCenter) {
