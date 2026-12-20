@@ -69,7 +69,8 @@
       "react-native-blob-util",
       "expo-speech-recognition",
       "expo-audio",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": false
