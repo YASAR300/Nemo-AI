@@ -36,8 +36,20 @@ export const authApi = {
     return res.data;
   },
 
-  async deleteAccount({ password }) {
-    const res = await apiClient.delete('/auth/account', { data: { password } });
+  async changeEmail({ newEmail, password }) {
+    const res = await apiClient.patch('/auth/email', { newEmail, password });
+    return res.data;
+  },
+
+  async exportData() {
+    const res = await apiClient.get('/auth/export');
+    return res.data;
+  },
+
+  async deleteAccount({ password, confirmation }) {
+    const res = await apiClient.delete('/auth/account', {
+      data: { password, confirmation },
+    });
     return res.data;
   },
 

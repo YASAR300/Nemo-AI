@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, SlideInLeft, SlideInRight } from 'react-native-reanimated';
@@ -23,6 +23,10 @@ import { formatCurrency } from '@/utils/currency';
 
 export default function OnboardingScreen() {
   const { colors, spacing } = useTheme();
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  const isEditMode = params?.edit === '1';
+  const requestedStep = params?.step !== undefined ? Number(params.step) : null;
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
   const logOut = useAuthStore((s) => s.logOut);
@@ -41,6 +45,12 @@ export default function OnboardingScreen() {
   useEffect(() => {
     hydrateFromServer(user?.name || '');
   }, [hydrateFromServer, user?.name]);
+
+  useEffect(() => {
+    if (hydrated && isEditMode && Number.isFinite(requestedStep) && requestedStep >= 0 && requestedStep <= 6) {
+      goToChapter(requestedStep);
+    }
+  }, [hydrated, isEditMode, requestedStep, goToChapter]);
 
   const completedMap = useMemo(() => {
     const hasExpenses = Object.values(state.expenseEstimates || {}).some(
@@ -73,6 +83,10 @@ export default function OnboardingScreen() {
   ]);
 
   const handleBack = useCallback(() => {
+    if (isEditMode) {
+      router.back();
+      return true;
+    }
     if (returnToReview) {
       goToChapter('review', { returnToReview: false });
       return true;
@@ -87,7 +101,7 @@ export default function OnboardingScreen() {
       return true;
     }
     return false;
-  }, [returnToReview, currentChapter, goToChapter]);
+  }, [isEditMode, router, returnToReview, currentChapter, goToChapter]);
 
   useFocusEffect(
     useCallback(() => {
@@ -97,6 +111,10 @@ export default function OnboardingScreen() {
   );
 
   const handleNextFromChapter = (idx) => {
+    if (isEditMode) {
+      router.back();
+      return;
+    }
     if (returnToReview) {
       goToChapter('review', { returnToReview: false });
       return;

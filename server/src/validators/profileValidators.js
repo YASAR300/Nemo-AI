@@ -43,6 +43,13 @@ export const updateProfileSchema = {
       aiMemoryOptIn: z.boolean().optional(),
       hideBalancesOnHome: z.boolean().optional(),
       deleteStatementAfterParse: z.boolean().optional(),
+      avatarExpression: z
+        .enum(['happy', 'wave', 'saving', 'thinking', 'celebrating', 'wink', 'surprised', 'sleeping'])
+        .optional(),
+      themePreference: z.enum(['system', 'light', 'dark']).optional(),
+      hapticsEnabled: z.boolean().optional(),
+      reduceMotion: z.boolean().optional(),
+      nemoVoiceEnabled: z.boolean().optional(),
     })
     .refine((obj) => Object.keys(obj).length > 0, {
       message: 'At least one profile field is required',

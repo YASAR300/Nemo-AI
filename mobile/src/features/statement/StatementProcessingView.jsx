@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Bell, Check, FileSpreadsheet } from 'lucide-react-native';
+import { ArrowRight, Bell, Check, FileSpreadsheet } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -15,8 +15,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Nemo } from '@/components/nemo';
-import { Badge, Button, Card, ProgressBar, Text } from '@/components/ui';
+import { Badge, Card, ProgressBar, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
+import { triggerHaptic } from '@/utils/haptics';
 import { PLAYFUL_STATUS_LINES, PROCESSING_STAGES } from './constants';
 
 const STAGE_ORDER = PROCESSING_STAGES.map((s) => s.key);
@@ -192,14 +193,36 @@ export function StatementProcessingView({
       </Card>
 
       {onContinueInBackground ? (
-        <Button
-          title="Continue in background (notify when ready)"
-          variant="secondary"
-          size="md"
-          fullWidth
-          leftIcon={<Bell size={16} color={colors.ink} />}
-          onPress={onContinueInBackground}
-        />
+        <Pressable
+          onPress={() => {
+            triggerHaptic('select');
+            onContinueInBackground();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Continue in background and notify when ready"
+          style={({ pressed }) => [
+            styles.bgActionCard,
+            {
+              backgroundColor: '#2D343B',
+              opacity: pressed ? 0.92 : 1,
+            },
+          ]}
+        >
+          <View style={styles.bgBellBox}>
+            <Bell size={18} color="#5EE396" />
+          </View>
+          <View style={{ flex: 1, gap: 1 }}>
+            <Text style={{ fontFamily: fonts.displaySemiBold, fontSize: 14, color: '#FFFFFF' }}>
+              Continue in background
+            </Text>
+            <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 11.5, color: '#A7B5AE' }}>
+              We'll notify you the second your summary is ready
+            </Text>
+          </View>
+          <View style={styles.bgArrowPill}>
+            <ArrowRight size={15} color="#FFFFFF" />
+          </View>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -302,5 +325,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  bgActionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    minHeight: 62,
+  },
+  bgBellBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(94,227,150,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bgArrowPill: {
+    width: 32,
+    height: 32,
+    borderRadius: 99,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

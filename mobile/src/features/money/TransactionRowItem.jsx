@@ -1,7 +1,7 @@
 import { Pencil, Repeat, Trash2 } from 'lucide-react-native';
 import { memo, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Swipeable } from 'react-native-gesture-handler';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { CategoryIcon, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 import { formatCurrency } from '@/utils/currency';
@@ -65,11 +65,12 @@ export const TransactionRowItem = memo(function TransactionRowItem({
       renderLeftActions={renderLeftActions}
       renderRightActions={renderRightActions}
       onSwipeableOpen={(direction) => {
-        if (direction === 'left') {
+        // ReanimatedSwipeable passes swipe gesture direction ('right' reveals left Edit panel, 'left' reveals right Delete panel)
+        if (direction === 'right') {
           closeSwipe();
           triggerHaptic('select');
           onEdit?.(item);
-        } else if (direction === 'right') {
+        } else if (direction === 'left') {
           closeSwipe();
           triggerHaptic('warning');
           onDelete?.(item);

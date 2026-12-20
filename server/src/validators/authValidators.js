@@ -48,10 +48,22 @@ export const changePasswordSchema = {
   }),
 };
 
-export const deleteAccountSchema = {
+export const changeEmailSchema = {
   body: z.object({
-    password: z.string().min(1, 'Password is required to delete account'),
+    newEmail: emailSchema,
+    password: z.string().max(128).optional(),
   }),
+};
+
+export const deleteAccountSchema = {
+  body: z
+    .object({
+      password: z.string().min(1).max(128).optional(),
+      confirmation: z.string().max(32).optional(),
+    })
+    .refine((b) => Boolean(b.password || b.confirmation), {
+      message: 'Password or DELETE confirmation is required',
+    }),
 };
 
 export const forgotPasswordSchema = {

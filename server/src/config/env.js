@@ -42,4 +42,14 @@ if (!parsed.success) {
   throw new Error(`Invalid environment configuration: ${JSON.stringify(formatted)}`);
 }
 
+if (parsed.data.NODE_ENV === 'production') {
+  const weakSecrets = new Set([
+    'dev-jwt-secret-change-in-production',
+    'dev-jwt-refresh-secret-change-in-production',
+  ]);
+  if (weakSecrets.has(parsed.data.JWT_SECRET) || weakSecrets.has(parsed.data.JWT_REFRESH_SECRET)) {
+    throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be set to strong unique values in production.');
+  }
+}
+
 export const env = parsed.data;

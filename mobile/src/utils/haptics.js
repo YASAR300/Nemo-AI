@@ -1,12 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
+import { usePreferencesStore } from '@/store/usePreferencesStore';
 
 /**
- * Trigger a semantic haptic feedback pattern on native platforms.
+ * Trigger a semantic haptic feedback pattern on native platforms when enabled in Appearance settings.
  * @param {'tap' | 'select' | 'success' | 'warning' | 'error' | 'heavy'} [type='tap']
  */
 export async function triggerHaptic(type = 'tap') {
   if (Platform.OS === 'web') return;
+  if (!usePreferencesStore.getState().hapticsEnabled) return;
   try {
     switch (type) {
       case 'select':

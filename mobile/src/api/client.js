@@ -8,8 +8,12 @@ import {
   saveTokens,
 } from '@/utils/tokenStorage';
 
+const RENDER_FALLBACK_URL = 'https://nemo-ai-62uv.onrender.com';
+
 function resolveDevHostUrl() {
-  const configured = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+  const configured = (
+    process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? 'http://localhost:4000' : RENDER_FALLBACK_URL)
+  ).replace(/\/$/, '');
   if (!__DEV__) return configured;
   try {
     const rawHostUri =
@@ -30,7 +34,19 @@ function resolveDevHostUrl() {
 }
 
 export const HOST_URL = resolveDevHostUrl();
-const API_BASE_URL = `${HOST_URL}/api/v1`;
+export const API_BASE_URL = `${HOST_URL}/api/v1`;
+
+/**
+ * Unwrap an Axios response promise and normalize any thrown API error cleanly.
+ */
+export async function unwrapResponse(promise) {
+  try {
+    const res = await promise;
+    return res.data;
+  } catch (err) {
+    throw normalizeApiError(err);
+  }
+}
 
 const USER_FRIENDLY_ERRORS = {
   EMAIL_TAKEN: 'That email is already registered. Try logging in instead.',
@@ -59,7 +75,7 @@ export function registerForceLogoutHandler(handler) {
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -67,7 +83,7 @@ export const apiClient = axios.create({
 
 const rawClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },

@@ -19,6 +19,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { normalizeApiError, onboardingApi } from '@/api';
@@ -286,7 +287,7 @@ export default function TalkToNemoScreen() {
   // Attach native expo-speech-recognition event listeners safely
   useEffect(() => {
     const mod = getSpeechRecognitionModule();
-    if (!mod) return undefined;
+    if (!mod || typeof mod.addListener !== 'function') return undefined;
 
     const subs = [
       mod.addListener('start', () => {
@@ -471,7 +472,8 @@ export default function TalkToNemoScreen() {
   const currentChapterTitle = ONBOARDING_CHAPTERS[chapterIndex]?.title || 'Financial Profile';
 
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior="padding"
       style={[
         styles.root,
         {
@@ -726,7 +728,7 @@ export default function TalkToNemoScreen() {
         onApplyCorrection={handleChipCorrection}
         onJumpToManualChapter={handleJumpManualChapter}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

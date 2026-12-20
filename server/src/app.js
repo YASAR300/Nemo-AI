@@ -3,7 +3,7 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { env } from './config/env.js';
-import { httpLogger } from './config/logger.js';
+import { httpLogger, logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import routes from './routes/index.js';
 
@@ -11,6 +11,10 @@ export function createApp() {
   const app = express();
 
   app.set('trust proxy', 1);
+
+  if (env.NODE_ENV === 'production' && env.CORS_ORIGIN === '*') {
+    logger.warn('CORS_ORIGIN is set to "*" in production; configure an explicit allowlist if serving browser clients.');
+  }
 
   app.use(helmet());
   app.use(

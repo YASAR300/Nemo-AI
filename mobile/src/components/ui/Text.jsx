@@ -27,6 +27,7 @@ export function Text({
 
   return (
     <RNText
+      maxFontSizeMultiplier={1.35}
       style={[
         baseStyle,
         { color: resolvedColor },

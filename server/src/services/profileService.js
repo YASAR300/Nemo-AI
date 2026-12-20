@@ -96,6 +96,11 @@ export async function updateProfile(userId, payload) {
       aiMemoryOptIn: 'ai_memory_opt_in',
       hideBalancesOnHome: 'hide_balances_on_home',
       deleteStatementAfterParse: 'delete_statement_after_parse',
+      avatarExpression: 'avatar_expression',
+      themePreference: 'theme_preference',
+      hapticsEnabled: 'haptics_enabled',
+      reduceMotion: 'reduce_motion',
+      nemoVoiceEnabled: 'nemo_voice_enabled',
     };
 
     const setClauses = [];

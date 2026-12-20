@@ -38,6 +38,16 @@ export const changePassword = asyncHandler(async (req, res) => {
   return res.status(200).json(data);
 });
 
+export const changeEmail = asyncHandler(async (req, res) => {
+  const data = await authService.changeEmail(req.user.id, req.body);
+  return res.status(200).json(data);
+});
+
+export const exportData = asyncHandler(async (req, res) => {
+  const data = await authService.exportUserData(req.user.id);
+  return res.status(200).json(data);
+});
+
 export const deleteAccount = asyncHandler(async (req, res) => {
   const data = await authService.deleteAccount(req.user.id, req.body);
   return res.status(200).json(data);

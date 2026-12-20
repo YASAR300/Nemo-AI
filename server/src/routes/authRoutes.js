@@ -4,6 +4,7 @@ import * as authController from '../controllers/authController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import {
+  changeEmailSchema,
   changePasswordSchema,
   deleteAccountSchema,
   forgotPasswordSchema,
@@ -47,6 +48,14 @@ router.post(
   validate(changePasswordSchema),
   authController.changePassword
 );
+router.patch(
+  '/email',
+  requireAuth,
+  authLimiter,
+  validate(changeEmailSchema),
+  authController.changeEmail
+);
+router.get('/export', requireAuth, authController.exportData);
 router.delete('/account', requireAuth, validate(deleteAccountSchema), authController.deleteAccount);
 
 export default router;

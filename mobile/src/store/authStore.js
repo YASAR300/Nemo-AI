@@ -3,7 +3,9 @@ import { create } from 'zustand';
 import { authApi } from '@/api/authApi';
 import { normalizeApiError, registerForceLogoutHandler } from '@/api/client';
 import { queryClient } from '@/api/queryClient';
+import { usePreferencesStore } from '@/store/usePreferencesStore';
 import { clearNativeGoogleSession, signInWithNativeGoogle } from '@/utils/nativeGoogleAuth';
+import { cancelAllScheduledNotifications, unregisterDevicePushToken } from '@/utils/notifications';
 import { getHasSeenIntro, setHasSeenIntro } from '@/utils/onboardingPrefs';
 import {
   clearTokens,
@@ -37,6 +39,7 @@ export const useAuthStore = create((set, get) => ({
   hasSeenIntro: false,
 
   bootstrap: async () => {
+    await usePreferencesStore.getState().loadLocal();
     try {
       const [accessToken, refreshToken, seenIntro] = await Promise.all([
         getAccessToken(),
@@ -56,6 +59,7 @@ export const useAuthStore = create((set, get) => ({
       }
 
       const data = await authApi.getMe();
+      usePreferencesStore.getState().hydrateFromProfile(data.profile);
       set({
         user: data.user,
         profile: data.profile,
@@ -111,6 +115,7 @@ export const useAuthStore = create((set, get) => ({
         deviceInfo: getDeviceInfo(),
       });
       await saveTokens(data.tokens);
+      usePreferencesStore.getState().hydrateFromProfile(data.profile);
       set({
         user: data.user,
         profile: data.profile,
@@ -125,6 +130,8 @@ export const useAuthStore = create((set, get) => ({
 
   logOut: async () => {
     try {
+      await unregisterDevicePushToken();
+      await cancelAllScheduledNotifications();
       const refreshToken = await getRefreshToken();
       if (refreshToken) {
         await authApi.logout({ refreshToken }).catch(() => {});
@@ -132,6 +139,7 @@ export const useAuthStore = create((set, get) => ({
     } finally {
       await clearTokens();
       await clearNativeGoogleSession();
+      await usePreferencesStore.getState().resetPreferences();
       queryClient.clear();
       set({ user: null, profile: null, status: 'signedOut' });
     }
@@ -139,6 +147,7 @@ export const useAuthStore = create((set, get) => ({
 
   refreshMe: async () => {
     const data = await authApi.getMe();
+    usePreferencesStore.getState().hydrateFromProfile(data.profile);
     set({
       user: data.user,
       profile: data.profile,
@@ -147,7 +156,12 @@ export const useAuthStore = create((set, get) => ({
     return data;
   },
 
+  setUser: (user) => {
+    set({ user });
+  },
+
   setProfile: (profile) => {
+    usePreferencesStore.getState().hydrateFromProfile(profile);
     set({
       profile,
       status: deriveStatus(profile),
@@ -155,6 +169,9 @@ export const useAuthStore = create((set, get) => ({
   },
 
   forceSignOut: () => {
+    unregisterDevicePushToken().catch(() => {});
+    cancelAllScheduledNotifications().catch(() => {});
+    usePreferencesStore.getState().resetPreferences().catch(() => {});
     queryClient.clear();
     set({ user: null, profile: null, status: 'signedOut' });
   },

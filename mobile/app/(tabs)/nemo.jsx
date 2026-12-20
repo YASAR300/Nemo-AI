@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowDown, History, SquarePen } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlashList } from '@shopify/flash-list';
 import {
-  FlatList,
   Keyboard,
   Pressable,
   ScrollView,
@@ -22,6 +22,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 import {
+  getSpeechRecognitionModule,
   requestVoicePermissions,
   speakNemoLine,
   startVoiceRecognition,
@@ -43,7 +44,10 @@ export default function NemoChatScreen() {
   const listRef = useRef(null);
   const abortRef = useRef(null);
   const handledPromptRef = useRef('');
-  const recognitionSubRef = useRef(null);
+  const voiceTranscriptRef = useRef('');
+  const voiceSubmittedRef = useRef(false);
+  const sendRef = useRef(null);
+  const contextNoteRef = useRef(null);
 
   const [activeConversationId, setActiveConversationId] = useState(
     typeof params.conversationId === 'string' ? params.conversationId : null
@@ -93,15 +97,60 @@ export default function NemoChatScreen() {
   });
 
   useEffect(() => {
+    contextNoteRef.current = contextNote;
+  }, [contextNote]);
+
+  useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
     const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    const speechMod = getSpeechRecognitionModule();
+    const speechSubs =
+      speechMod && typeof speechMod.addListener === 'function'
+        ? [
+            speechMod.addListener('start', () => {
+              stopNemoSpeech();
+              voiceTranscriptRef.current = '';
+              voiceSubmittedRef.current = false;
+              setIsListening(true);
+              setHeaderExpression('listening');
+            }),
+            speechMod.addListener('result', (ev) => {
+              const text = String(ev?.results?.[0]?.transcript || '');
+              if (text) {
+                voiceTranscriptRef.current = text;
+                setInputText(text);
+              }
+              if (ev?.isFinal && text.trim() && !voiceSubmittedRef.current) {
+                voiceSubmittedRef.current = true;
+                setIsListening(false);
+                stopVoiceRecognition();
+                sendRef.current?.(text.trim(), contextNoteRef.current, { speakReply: true });
+              }
+            }),
+            speechMod.addListener('end', () => {
+              setIsListening(false);
+              const pending = voiceTranscriptRef.current.trim();
+              if (pending && !voiceSubmittedRef.current) {
+                voiceSubmittedRef.current = true;
+                sendRef.current?.(pending, contextNoteRef.current, { speakReply: true });
+              } else {
+                setHeaderExpression((cur) => (cur === 'listening' ? 'happy' : cur));
+              }
+            }),
+            speechMod.addListener('error', () => {
+              setIsListening(false);
+              setHeaderExpression((cur) => (cur === 'listening' ? 'happy' : cur));
+            }),
+          ]
+        : [];
+
     return () => {
       showSub.remove();
       hideSub.remove();
+      speechSubs.forEach((s) => s?.remove?.());
       abortRef.current?.abort();
-      stopNemoSpeech().catch(() => {});
-      stopVoiceRecognition().catch(() => {});
-      recognitionSubRef.current?.();
+      stopNemoSpeech();
+      stopVoiceRecognition();
     };
   }, []);
 
@@ -129,13 +178,15 @@ export default function NemoChatScreen() {
   }, []);
 
   const handleSendMessage = useCallback(
-    async (overrideText, overrideContext = contextNote) => {
+    async (overrideText, overrideContext = contextNote, options = {}) => {
       const trimmed = String(overrideText ?? inputText).trim();
       if (!trimmed || isStreaming) return;
       if (isOffline) {
         showToast.error('You are offline', 'Reconnect to ask Nemo.');
         return;
       }
+
+      stopNemoSpeech();
 
       triggerHaptic('selection');
       setInputText('');
@@ -207,6 +258,16 @@ export default function NemoChatScreen() {
               }
               triggerHaptic('success');
               queryClient.invalidateQueries({ queryKey: queryKeys.chat.all });
+              if (options?.speakReply && finalMsg.content) {
+                const spokenPreview = String(finalMsg.content)
+                  .replace(/[*_`#|>-]/g, ' ')
+                  .replace(/\s+/g, ' ')
+                  .trim()
+                  .slice(0, 320);
+                if (spokenPreview) {
+                  speakNemoLine(spokenPreview, { localeMode: 'en-IN' });
+                }
+              }
             } else if (eventName === 'error') {
               throw new Error(payload?.message || 'Nemo could not respond.');
             }
@@ -251,6 +312,10 @@ export default function NemoChatScreen() {
     ]
   );
 
+  useEffect(() => {
+    sendRef.current = handleSendMessage;
+  }, [handleSendMessage]);
+
   // Auto-send prefilled prompt when launched from Dashboard / Money / Plan entry points
   useEffect(() => {
     const promptStr = typeof params.prompt === 'string' ? params.prompt.trim() : '';
@@ -267,7 +332,7 @@ export default function NemoChatScreen() {
 
   const handleNewChat = () => {
     abortRef.current?.abort();
-    stopNemoSpeech().catch(() => {});
+    stopNemoSpeech();
     triggerHaptic('selection');
     handledPromptRef.current = '';
     setActiveConversationId(null);
@@ -284,32 +349,41 @@ export default function NemoChatScreen() {
   const handleToggleVoice = async () => {
     if (isListening) {
       setIsListening(false);
-      await stopVoiceRecognition();
+      stopVoiceRecognition();
+      const pending = voiceTranscriptRef.current.trim();
+      if (pending && !voiceSubmittedRef.current) {
+        voiceSubmittedRef.current = true;
+        handleSendMessage(pending, contextNote, { speakReply: true });
+      } else {
+        setHeaderExpression('happy');
+      }
       return;
     }
 
+    stopNemoSpeech();
+    voiceTranscriptRef.current = '';
+    voiceSubmittedRef.current = false;
+
     const perm = await requestVoicePermissions();
+    if (perm.unavailable) {
+      showToast.info(
+        'Voice mic needs dev build',
+        'Type below, or rebuild dev APK if speech module is missing.'
+      );
+      return;
+    }
     if (!perm.granted) {
       showToast.error('Microphone permission needed', 'Allow mic access to talk to Nemo.');
       return;
     }
 
-    setIsListening(true);
-    setHeaderExpression('listening');
-    recognitionSubRef.current?.();
-    recognitionSubRef.current = startVoiceRecognition({
-      locale: 'en-IN',
-      onPartial: (text) => setInputText(text),
-      onFinal: (text) => {
-        setIsListening(false);
-        setHeaderExpression('happy');
-        if (text) setInputText(text);
-      },
-      onError: () => {
-        setIsListening(false);
-        setHeaderExpression('happy');
-      },
-    });
+    const started = startVoiceRecognition('en-IN');
+    if (started) {
+      setIsListening(true);
+      setHeaderExpression('listening');
+    } else {
+      showToast.info('Voice input unavailable', 'Type your question below instead.');
+    }
   };
 
   const handleRegenerate = (assistantMsg) => {
@@ -409,7 +483,7 @@ export default function NemoChatScreen() {
               <SkeletonRow />
             </View>
           ) : (
-            <FlatList
+            <FlashList
               ref={listRef}
               data={displayList}
               keyExtractor={(item) => String(item.id)}

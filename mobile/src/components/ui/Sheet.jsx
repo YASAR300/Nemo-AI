@@ -4,14 +4,15 @@ import {
   BottomSheetScrollView,
   BottomSheetView,
 } from '@gorhom/bottom-sheet';
-import { forwardRef, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
+import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 import { Text } from './Text';
 
 /**
- * Themed wrapper around @gorhom/bottom-sheet's BottomSheetModal.
+ * Themed wrapper around @gorhom/bottom-sheet's BottomSheetModal with automatic
+ * keyboard height clearance and expand-on-focus behavior on iOS & Android.
  * @param {Object} props
  * @param {string} [props.title]
  * @param {string} [props.subtitle]
@@ -25,6 +26,22 @@ export const Sheet = forwardRef(function Sheet(
   const { colors, radius, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const resolvedSnapPoints = useMemo(() => snapPoints || ['50%'], [snapPoints]);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const s1 = Keyboard.addListener(showEv, (e) => {
+      setKeyboardHeight(e?.endCoordinates?.height || 0);
+    });
+    const s2 = Keyboard.addListener(hideEv, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      s1.remove();
+      s2.remove();
+    };
+  }, []);
 
   const renderBackdrop = useCallback(
     (backdropProps) => (
@@ -38,12 +55,18 @@ export const Sheet = forwardRef(function Sheet(
     []
   );
 
+  const shouldScroll = scrollable || keyboardHeight > 0;
+  const bottomPad = Math.max(insets.bottom, spacing.lg) + (keyboardHeight > 0 ? keyboardHeight + 16 : 12);
+
   return (
     <BottomSheetModal
       ref={ref}
       snapPoints={resolvedSnapPoints}
       enableDynamicSizing={!snapPoints}
       enablePanDownToClose
+      keyboardBehavior="extend"
+      keyboardBlurBehavior="restore"
+      android_keyboardInputMode="adjustResize"
       backdropComponent={renderBackdrop}
       onDismiss={onDismiss}
       backgroundStyle={{
@@ -58,7 +81,7 @@ export const Sheet = forwardRef(function Sheet(
       }}
       {...rest}
     >
-      {scrollable ? (
+      {shouldScroll ? (
         <BottomSheetScrollView
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -66,7 +89,7 @@ export const Sheet = forwardRef(function Sheet(
             styles.content,
             {
               paddingHorizontal: spacing.lg,
-              paddingBottom: Math.max(insets.bottom, spacing.lg) + 12,
+              paddingBottom: bottomPad,
             },
           ]}
         >

@@ -3,7 +3,7 @@ import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Nemo } from '@/components/nemo';
-import { Card, Text } from '@/components/ui';
+import { Card, Text, showToast } from '@/components/ui';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 
@@ -72,7 +72,10 @@ export const NemoInsightCard = memo(function NemoInsightCard({ insights = [], sa
               size={60}
               mood={mood}
               showShadow={false}
-              interactive={false}
+              interactive
+              onEasterEgg={() =>
+                showToast.success('Lucky coin shower!', 'Nemo did a celebratory spin for you.')
+              }
             />
           </View>
 

@@ -185,6 +185,7 @@ export function AddExpenseSheet({
             value={amount}
             currency={currency}
             quickAdds={[100, 500, 2000]}
+            autoFocus={!isEdit}
             onChange={(val) => {
               setAmount(val);
               if (errorMsg) setErrorMsg('');
@@ -351,14 +352,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   catCell: {
-    width: '23%',
-    minHeight: 70,
+    width: '31.5%',
+    minHeight: 72,
     borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 4,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
   },
   chipRow: {
     flexDirection: 'row',

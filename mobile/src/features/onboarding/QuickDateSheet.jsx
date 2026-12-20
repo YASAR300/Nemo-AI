@@ -1,25 +1,51 @@
-import { addMonths, endOfMonth, format, setDate } from 'date-fns';
-import { Calendar } from 'lucide-react-native';
+import { addMonths, endOfMonth, format, subDays, subMonths } from 'date-fns';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ChoiceChip, Sheet, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 
-function nextOccurrenceOfDay(dayNum) {
-  const now = new Date();
-  const daysInThisMonth = endOfMonth(now).getDate();
-  const safeDay = Math.min(dayNum, daysInThisMonth);
-  let candidate = setDate(now, safeDay);
-  if (candidate < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
-    const nextMonth = addMonths(now, 1);
-    const maxNext = endOfMonth(nextMonth).getDate();
-    candidate = setDate(nextMonth, Math.min(dayNum, maxNext));
+const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const LIGHT_DARK_SECONDARY = '#2D343B';
+
+function parseDateSafe(str) {
+  if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(String(str))) return new Date();
+  const [y, m, d] = str.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function buildCalendarWeeks(cursorMonth) {
+  const year = cursorMonth.getFullYear();
+  const monthIdx = cursorMonth.getMonth();
+  const firstDow = new Date(year, monthIdx, 1).getDay();
+  const totalDays = endOfMonth(cursorMonth).getDate();
+
+  const cells = [];
+  for (let i = 0; i < firstDow; i += 1) {
+    cells.push(null);
   }
-  return format(candidate, 'yyyy-MM-dd');
+  for (let d = 1; d <= totalDays; d += 1) {
+    const dt = new Date(year, monthIdx, d);
+    cells.push({
+      day: d,
+      dateStr: format(dt, 'yyyy-MM-dd'),
+    });
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push(null);
+  }
+
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    weeks.push(cells.slice(i, i + 7));
+  }
+  return weeks;
 }
 
 /**
- * Pure-JS bottom sheet selector for payday dates or future goal target dates.
+ * Full interactive month calendar bottom sheet for selecting any exact date,
+ * plus convenient quick shortcut chips for common flows.
  */
 export function QuickDateSheet({
   sheetRef,
@@ -28,24 +54,19 @@ export function QuickDateSheet({
   onSelect,
 }) {
   const { colors, fonts, radius } = useTheme();
-  const now = new Date();
+  const todayStr = format(new Date(), 'yyyy-MM-dd');
 
-  const paydayPresets = [
-    { label: '1st of next month', date: format(setDate(addMonths(now, 1), 1), 'yyyy-MM-dd') },
-    { label: 'Last day of month', date: format(endOfMonth(now), 'yyyy-MM-dd') },
-    { label: '7th of month', date: nextOccurrenceOfDay(7) },
-    { label: '15th of month', date: nextOccurrenceOfDay(15) },
-  ];
+  const [cursorMonth, setCursorMonth] = useState(() => parseDateSafe(value));
 
-  const futurePresets = [
-    { label: 'In 3 months', date: format(addMonths(now, 3), 'yyyy-MM-dd') },
-    { label: 'In 6 months', date: format(addMonths(now, 6), 'yyyy-MM-dd') },
-    { label: 'In 1 year', date: format(addMonths(now, 12), 'yyyy-MM-dd') },
-    { label: 'In 2 years', date: format(addMonths(now, 24), 'yyyy-MM-dd') },
-    { label: 'In 3 years', date: format(addMonths(now, 36), 'yyyy-MM-dd') },
-  ];
+  useEffect(() => {
+    if (value) {
+      const parsed = parseDateSafe(value);
+      setCursorMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+    }
+  }, [value]);
 
-  const quickDays = [1, 3, 5, 7, 10, 15, 20, 25, 28, 30];
+  const weeks = useMemo(() => buildCalendarWeeks(cursorMonth), [cursorMonth]);
+  const monthTitle = format(cursorMonth, 'MMMM yyyy');
 
   const pickDate = (dateStr) => {
     triggerHaptic('select');
@@ -53,103 +74,211 @@ export function QuickDateSheet({
     sheetRef.current?.dismiss();
   };
 
+  const quickShortcuts =
+    mode === 'future'
+      ? [
+          { label: 'In 3 mos', date: format(addMonths(new Date(), 3), 'yyyy-MM-dd') },
+          { label: 'In 6 mos', date: format(addMonths(new Date(), 6), 'yyyy-MM-dd') },
+          { label: 'In 1 year', date: format(addMonths(new Date(), 12), 'yyyy-MM-dd') },
+        ]
+      : [
+          { label: 'Today', date: todayStr },
+          { label: 'Yesterday', date: format(subDays(new Date(), 1), 'yyyy-MM-dd') },
+          { label: '1st next mo', date: format(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1), 'yyyy-MM-dd') },
+        ];
+
   return (
     <Sheet
       ref={sheetRef}
-      title={mode === 'payday' ? 'When does payday arrive?' : 'Pick a target date'}
-      subtitle={
-        mode === 'payday'
-          ? 'Nemo uses this to count down days until your next paycheck.'
-          : 'You can adjust this timeline anytime from Goals.'
-      }
-      snapPoints={mode === 'payday' ? ['54%'] : ['44%']}
+      scrollable
+      snapPoints={['68%']}
+      title={mode === 'future' ? 'Pick target date' : 'Pick a date'}
+      subtitle="Tap any date on the calendar"
     >
-      <View style={styles.body}>
+      <View style={{ gap: 14 }}>
+        {/* Quick Shortcuts */}
         <View style={styles.presetWrap}>
-          {(mode === 'payday' ? paydayPresets : futurePresets).map((preset) => (
+          {quickShortcuts.map((item) => (
             <ChoiceChip
-              key={preset.label}
-              label={preset.label}
-              selected={value === preset.date}
-              onPress={() => pickDate(preset.date)}
+              key={item.label}
+              label={item.label}
+              selected={value === item.date}
+              onPress={() => pickDate(item.date)}
             />
           ))}
         </View>
 
-        {mode === 'payday' ? (
-          <View style={styles.dayGridSection}>
-            <View style={styles.dayTitleRow}>
-              <Calendar size={14} color={colors.inkMuted} />
-              <Text variant="caption" style={{ fontFamily: fonts.bodyBold, color: colors.inkMuted }}>
-                Or tap your usual pay day of the month
-              </Text>
+        {/* Calendar Card */}
+        <View
+          style={[
+            styles.calBox,
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderColor: colors.border,
+              borderRadius: radius.lg,
+            },
+          ]}
+        >
+          {/* Month / Year Navigation Bar */}
+          <View style={styles.calHeader}>
+            <View style={styles.navGroup}>
+              {mode === 'future' ? (
+                <Pressable
+                  onPress={() => {
+                    triggerHaptic('tap');
+                    setCursorMonth((d) => subMonths(d, 12));
+                  }}
+                  hitSlop={6}
+                  style={[styles.navBtn, { backgroundColor: colors.surface }]}
+                  accessibilityLabel="Previous year"
+                >
+                  <ChevronsLeft size={15} color={colors.ink} />
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('tap');
+                  setCursorMonth((d) => subMonths(d, 1));
+                }}
+                hitSlop={6}
+                style={[styles.navBtn, { backgroundColor: colors.surface }]}
+                accessibilityLabel="Previous month"
+              >
+                <ChevronLeft size={16} color={colors.ink} />
+              </Pressable>
             </View>
-            <View style={styles.dayGrid}>
-              {quickDays.map((day) => {
-                const candidate = nextOccurrenceOfDay(day);
-                const selected = value === candidate;
-                return (
-                  <Pressable
-                    key={day}
-                    onPress={() => pickDate(candidate)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Day ${day} of month`}
-                    style={[
-                      styles.dayCell,
-                      {
-                        backgroundColor: selected ? colors.brandDark : colors.surfaceMuted,
-                        borderColor: selected ? colors.brandDark : colors.border,
-                        borderRadius: radius.sm,
-                      },
-                    ]}
-                  >
-                    <Text
-                      variant="bodySmall"
-                      style={{
-                        fontFamily: fonts.bodyBold,
-                        color: selected ? colors.white : colors.ink,
-                      }}
-                    >
-                      {day}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+
+            <Text style={{ fontFamily: fonts.displaySemiBold, fontSize: 15, color: colors.ink }}>
+              {monthTitle}
+            </Text>
+
+            <View style={styles.navGroup}>
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('tap');
+                  setCursorMonth((d) => addMonths(d, 1));
+                }}
+                hitSlop={6}
+                style={[styles.navBtn, { backgroundColor: colors.surface }]}
+                accessibilityLabel="Next month"
+              >
+                <ChevronRight size={16} color={colors.ink} />
+              </Pressable>
+              {mode === 'future' ? (
+                <Pressable
+                  onPress={() => {
+                    triggerHaptic('tap');
+                    setCursorMonth((d) => addMonths(d, 12));
+                  }}
+                  hitSlop={6}
+                  style={[styles.navBtn, { backgroundColor: colors.surface }]}
+                  accessibilityLabel="Next year"
+                >
+                  <ChevronsRight size={15} color={colors.ink} />
+                </Pressable>
+              ) : null}
             </View>
           </View>
-        ) : null}
+
+          {/* Weekday Labels */}
+          <View style={styles.weekRow}>
+            {WEEKDAYS.map((wd) => (
+              <View key={wd} style={styles.dayCellSlot}>
+                <Text style={{ fontFamily: fonts.bodyBold, fontSize: 11, color: colors.inkMuted }}>
+                  {wd}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Full Calendar Grid */}
+          <View style={{ gap: 4 }}>
+            {weeks.map((week, wIdx) => (
+              <View key={`w-${wIdx}`} style={styles.weekRow}>
+                {week.map((cell, cIdx) => {
+                  if (!cell) {
+                    return <View key={`e-${wIdx}-${cIdx}`} style={styles.dayCellSlot} />;
+                  }
+                  const isSelected = value === cell.dateStr;
+                  const isToday = todayStr === cell.dateStr;
+                  return (
+                    <Pressable
+                      key={cell.dateStr}
+                      onPress={() => pickDate(cell.dateStr)}
+                      accessibilityRole="button"
+                      accessibilityLabel={cell.dateStr}
+                      style={[
+                        styles.dayCellSlot,
+                        styles.dayBtn,
+                        isToday && !isSelected
+                          ? { borderWidth: 1.5, borderColor: colors.brand, backgroundColor: colors.surface }
+                          : null,
+                        isSelected
+                          ? { backgroundColor: LIGHT_DARK_SECONDARY }
+                          : null,
+                      ]}
+                    >
+                      <Text
+                        tabular
+                        style={{
+                          fontFamily: isSelected || isToday ? fonts.bodyBold : fonts.bodyMedium,
+                          fontSize: 13.5,
+                          color: isSelected ? '#FFFFFF' : isToday ? colors.brandDark : colors.ink,
+                        }}
+                      >
+                        {cell.day}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </View>
+        </View>
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: 16,
-  },
   presetWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  dayGridSection: {
+  calBox: {
+    padding: 12,
+    borderWidth: 1,
     gap: 10,
   },
-  dayTitleRow: {
+  calHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  navGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  dayGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  dayCell: {
-    width: 48,
-    height: 40,
-    borderWidth: 1,
+  navBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  weekRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dayCellSlot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 38,
+  },
+  dayBtn: {
+    borderRadius: 11,
   },
 });

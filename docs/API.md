@@ -513,3 +513,42 @@ curl -s http://localhost:4000/api/v1/chat/memories \
 curl -s -X DELETE http://localhost:4000/api/v1/chat/memories/<MEMORY_ID> \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
+
+
+---
+
+## Notifications, Weekly Recap & Account Export (Step 11)
+
+### `GET /api/v1/notifications`, `PATCH .../read`, `POST .../read-all`, `DELETE /api/v1/notifications/:id`
+```bash
+curl -s http://localhost:4000/api/v1/notifications -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s -X PATCH http://localhost:4000/api/v1/notifications/<ID>/read -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s -X POST http://localhost:4000/api/v1/notifications/read-all -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `GET /api/v1/notifications/preferences` & `PATCH /api/v1/notifications/preferences`
+```bash
+curl -s -X PATCH http://localhost:4000/api/v1/notifications/preferences \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "enabled": true, "alertThresholdPct": 80, "dailyCheckin": true, "dailyCheckinTime": "21:00" }'
+```
+
+### `POST /api/v1/notifications/token`, `DELETE /api/v1/notifications/token`, `POST /api/v1/notifications/test`
+```bash
+curl -s -X POST http://localhost:4000/api/v1/notifications/token \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "expoPushToken": "ExponentPushToken[...]", "platform": "android" }'
+curl -s -X POST http://localhost:4000/api/v1/notifications/test -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `GET /api/v1/insights/weekly-recap`, `PATCH /api/v1/auth/email`, `GET /api/v1/auth/export`
+```bash
+curl -s http://localhost:4000/api/v1/insights/weekly-recap -H "Authorization: Bearer <ACCESS_TOKEN>"
+curl -s -X PATCH http://localhost:4000/api/v1/auth/email \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{ "newEmail": "updated@nemo.app", "password": "<PASSWORD>" }'
+curl -s http://localhost:4000/api/v1/auth/export -H "Authorization: Bearer <ACCESS_TOKEN>"
+```

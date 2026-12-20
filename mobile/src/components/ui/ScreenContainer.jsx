@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
@@ -26,39 +26,32 @@ export function ScreenContainer({
   const { colors, spacing } = useTheme();
   const hPad = typeof paddingHorizontal === 'number' ? paddingHorizontal : spacing.lg;
 
+  const flatStyle = StyleSheet.flatten(contentContainerStyle) || {};
+  const { gap, rowGap, ...scrollContainerRest } = flatStyle;
+  const innerGapStyle =
+    gap !== undefined || rowGap !== undefined
+      ? { ...(gap !== undefined ? { gap } : {}), ...(rowGap !== undefined ? { rowGap } : {}) }
+      : {};
+
   const tabletWrapStyle = maxWidth
-    ? { width: '100%', maxWidth, alignSelf: 'center', flexGrow: 1 }
-    : { width: '100%', flexGrow: 1 };
+    ? { width: '100%', maxWidth, alignSelf: 'center', flexGrow: 1, ...innerGapStyle }
+    : { width: '100%', flexGrow: 1, ...innerGapStyle };
 
   const content = scroll ? (
-    keyboardAware ? (
-      <KeyboardAwareScrollView
-        bottomOffset={24}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingHorizontal: hPad, paddingBottom: spacing.xxxl },
-          contentContainerStyle,
-        ]}
-      >
-        <View style={tabletWrapStyle}>{children}</View>
-      </KeyboardAwareScrollView>
-    ) : (
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingHorizontal: hPad, paddingBottom: spacing.xxxl },
-          contentContainerStyle,
-        ]}
-      >
-        <View style={tabletWrapStyle}>{children}</View>
-      </ScrollView>
-    )
+    <KeyboardAwareScrollView
+      bottomOffset={keyboardAware ? 56 : 44}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[
+        styles.scrollContent,
+        { paddingHorizontal: hPad, paddingBottom: spacing.xxxl },
+        scrollContainerRest,
+      ]}
+    >
+      <View style={tabletWrapStyle}>{children}</View>
+    </KeyboardAwareScrollView>
   ) : (
-    <View style={[styles.flex, { paddingHorizontal: hPad }, tabletWrapStyle, contentContainerStyle]}>
+    <View style={[styles.flex, { paddingHorizontal: hPad }, tabletWrapStyle, scrollContainerRest]}>
       {children}
     </View>
   );

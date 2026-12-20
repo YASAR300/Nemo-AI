@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: nemo-ai-api
+    runtime: node
+    rootDir: server
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm run migrate:up && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        value: "*"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: LLM_MODEL_CHAT
+        value: claude-sonnet-4-20250514
+      - key: LLM_MODEL_FAST
+        value: claude-haiku-4-5-20251001
+      - key: GROQ_MODEL_CHAT
+        value: qwen/qwen3.8-27b
+      - key: GROQ_MODEL_FAST
+        value: qwen/qwen3.8-27b
+      - key: TTS_PROVIDER
+        value: qwen3
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
-import { AlertTriangle, Plus } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { AlertTriangle, Plus, Sparkles, Target } from 'lucide-react-native';
+import { MotiView } from 'moti';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { budgetApi, goalApi, invalidateFinanceQueries, queryKeys } from '@/api';
@@ -43,25 +45,38 @@ function shiftMonth(monthStr, delta) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+function chunkPairs(list = []) {
+  const rows = [];
+  for (let i = 0; i < list.length; i += 2) {
+    rows.push(list.slice(i, i + 2));
+  }
+  return rows;
+}
+
 export default function PlanTabScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams();
   const queryClient = useQueryClient();
   const { colors, fonts, spacing } = useTheme();
   const profile = useAuthStore((s) => s.profile);
   const currency = profile?.currency || 'INR';
 
   const currentMonthKey = getCurrentMonthKey();
-  const [segment, setSegment] = useState('budgets');
+  const [segment, setSegment] = useState(params?.segment === 'goals' ? 'goals' : 'budgets');
   const [month, setMonth] = useState(currentMonthKey);
 
-  // Budget sheets
+  useEffect(() => {
+    if (params?.segment === 'goals' || params?.segment === 'budgets') {
+      setSegment(params.segment);
+    }
+  }, [params?.segment]);
+
   const editBudgetSheetRef = useRef(null);
   const suggestSheetRef = useRef(null);
   const [editingCategory, setEditingCategory] = useState(null);
   const [suggestEnabled, setSuggestEnabled] = useState(false);
 
-  // Goal sheets
   const createGoalSheetRef = useRef(null);
   const contributeSheetRef = useRef(null);
   const deleteGoalSheetRef = useRef(null);
@@ -100,6 +115,27 @@ export default function PlanTabScreen() {
   const goals = goalsQuery.data?.items || [];
   const isRefreshing = (budgetQuery.isRefetching || goalsQuery.isRefetching) && !budgetQuery.isPending;
 
+  const { activeCategories, unsetCategories } = useMemo(() => {
+    const all = budgetData?.categories || [];
+    const active = all.filter((c) => Number(c.allocated || 0) > 0 || Number(c.spent || 0) > 0);
+    const unset = all.filter(
+      (c) =>
+        Number(c.allocated || 0) === 0 &&
+        Number(c.spent || 0) === 0 &&
+        ['housing', 'groceries', 'dining', 'transport', 'utilities', 'shopping', 'entertainment', 'health', 'subscriptions'].includes(c.slug)
+    );
+    return { activeCategories: active, unsetCategories: unset };
+  }, [budgetData?.categories]);
+
+  const categoryRows = useMemo(() => chunkPairs(activeCategories), [activeCategories]);
+
+  const goalsSummary = useMemo(() => {
+    const totalSaved = goals.reduce((s, g) => s + Number(g.currentAmount || 0), 0);
+    const totalTarget = goals.reduce((s, g) => s + Number(g.targetAmount || 0), 0);
+    const reachedCount = goals.filter((g) => g.status === 'completed' || Number(g.progress || 0) >= 1).length;
+    return { totalSaved, totalTarget, reachedCount };
+  }, [goals]);
+
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <ScrollView
@@ -108,7 +144,7 @@ export default function PlanTabScreen() {
           styles.scrollContent,
           {
             paddingTop: Math.max(insets.top, 12) + 8,
-            paddingBottom: FLOATING_TAB_BAR_CLEARANCE + 24,
+            paddingBottom: FLOATING_TAB_BAR_CLEARANCE + 28,
             paddingHorizontal: spacing.lg,
           },
         ]}
@@ -117,19 +153,19 @@ export default function PlanTabScreen() {
             refreshing={isRefreshing}
             onRefresh={handleRefresh}
             tintColor={colors.brand}
-            colors={[colors.brand, '#22272B']}
+            colors={[colors.brand, '#2D343B']}
           />
         }
       >
         <View style={[styles.innerMax, { gap: spacing.base }]}>
-          {/* Header */}
+          {/* Top Editorial Header */}
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
               <Text variant="h1" style={{ fontFamily: fonts.displayBold }}>
                 Plan
               </Text>
               <Text variant="caption" color={colors.inkMuted}>
-                Monthly category limits & savings goals
+                Caps that protect cashflow · Vaults that grow
               </Text>
             </View>
             {segment === 'goals' ? (
@@ -147,13 +183,29 @@ export default function PlanTabScreen() {
                   New goal
                 </Text>
               </Pressable>
-            ) : null}
+            ) : (
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('select');
+                  router.push({
+                    pathname: '/(tabs)/nemo',
+                    params: { prompt: `How are my ${month} budgets and savings pacing?` },
+                  });
+                }}
+                style={[styles.askPlanPill, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              >
+                <Sparkles size={13} color={colors.brandDark} />
+                <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.ink }}>
+                  Ask Nemo
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           <SegmentedControl
             options={[
-              { label: 'Budgets', value: 'budgets' },
-              { label: 'Goals', value: 'goals' },
+              { label: `Budgets (${activeCategories.length})`, value: 'budgets' },
+              { label: `Goals (${goals.length})`, value: 'goals' },
             ]}
             value={segment}
             onChange={setSegment}
@@ -175,11 +227,12 @@ export default function PlanTabScreen() {
                 onRetry={() => budgetQuery.refetch()}
               />
             ) : budgetData ? (
-              <>
+              <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} style={{ gap: 16 }}>
                 <BudgetTotalCard
                   month={month}
                   currency={currency}
                   budget={budgetData.budget}
+                  categories={budgetData.categories}
                   onPrevMonth={() => setMonth((m) => shiftMonth(m, -1))}
                   onNextMonth={() => setMonth((m) => shiftMonth(m, 1))}
                   disableNext={month >= currentMonthKey}
@@ -200,29 +253,117 @@ export default function PlanTabScreen() {
                   </Text>
                 </View>
 
-                <View style={{ gap: 10 }}>
-                  {(budgetData.categories || [])
-                    .filter((c) => c.allocated > 0 || c.spent > 0 || ['housing', 'groceries', 'dining', 'transport', 'utilities', 'shopping'].includes(c.slug))
-                    .map((cat) => {
-                      const pct = Number(cat.pctUsed || 0);
-                      const statusColor =
-                        cat.status === 'over'
-                          ? colors.danger
-                          : cat.status === 'warning'
-                            ? colors.warning
-                            : cat.status === 'unset'
-                              ? colors.border
-                              : colors.success;
-                      const badgeTone =
-                        cat.status === 'over'
-                          ? 'danger'
-                          : cat.status === 'warning'
-                            ? 'warning'
-                            : cat.status === 'unset'
-                              ? 'neutral'
-                              : 'success';
+                {/* Explicit 2-Column Rows (never stretches vertically in Yoga!) */}
+                {categoryRows.length > 0 ? (
+                  <View style={{ gap: 12 }}>
+                    {categoryRows.map((pair, rowIdx) => (
+                      <View key={`row-${rowIdx}`} style={styles.gridRow}>
+                        {pair.map((cat) => {
+                          const pct = Number(cat.pctUsed || 0);
+                          const statusColor =
+                            cat.status === 'over'
+                              ? colors.danger
+                              : cat.status === 'warning'
+                                ? colors.warning
+                                : colors.success;
+                          const badgeTone =
+                            cat.status === 'over'
+                              ? 'danger'
+                              : cat.status === 'warning'
+                                ? 'warning'
+                                : 'success';
 
-                      return (
+                          return (
+                            <Pressable
+                              key={cat.categoryId}
+                              onPress={() => {
+                                triggerHaptic('select');
+                                setEditingCategory(cat);
+                                editBudgetSheetRef.current?.present();
+                              }}
+                              style={styles.gridCell}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Edit ${cat.name} budget`}
+                            >
+                              <Card variant="solid" elevation="sm" padding={14} style={{ gap: 10 }}>
+                                <View style={styles.bentoTop}>
+                                  <CategoryIcon slug={cat.slug} color={cat.color} size={34} />
+                                  <Badge
+                                    label={cat.allocated === 0 ? 'Track' : `${Math.round(pct)}%`}
+                                    tone={cat.allocated === 0 ? 'neutral' : badgeTone}
+                                  />
+                                </View>
+
+                                <View style={{ gap: 2 }}>
+                                  <Text
+                                    numberOfLines={1}
+                                    style={{ fontFamily: fonts.displaySemiBold, fontSize: 13.5, color: colors.ink }}
+                                  >
+                                    {cat.name}
+                                  </Text>
+                                  <Text
+                                    tabular
+                                    numberOfLines={1}
+                                    style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.inkMuted }}
+                                  >
+                                    {formatCurrency(cat.spent, { currency, compact: true })}
+                                    {cat.allocated > 0
+                                      ? ` / ${formatCurrency(cat.allocated, { currency, compact: true })}`
+                                      : ' spent'}
+                                  </Text>
+                                </View>
+
+                                {cat.allocated > 0 ? (
+                                  <View style={{ gap: 6 }}>
+                                    <ProgressBar
+                                      progress={cat.spent / cat.allocated}
+                                      height={6}
+                                      color={statusColor}
+                                    />
+                                    <Text
+                                      numberOfLines={1}
+                                      style={{
+                                        fontFamily: fonts.bodyMedium,
+                                        fontSize: 11,
+                                        color: cat.remaining < 0 ? colors.danger : colors.inkMuted,
+                                      }}
+                                    >
+                                      {cat.remaining < 0
+                                        ? `${formatCurrency(Math.abs(cat.remaining), { currency, compact: true })} over`
+                                        : `${formatCurrency(cat.remaining, { currency, compact: true })} left`}
+                                    </Text>
+                                    {cat.willExceedDayLabel ? (
+                                      <View style={styles.miniWarnRow}>
+                                        <AlertTriangle size={10} color={colors.warning} />
+                                        <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 10, color: '#945B0A' }}>
+                                          Pace: {cat.willExceedDayLabel}
+                                        </Text>
+                                      </View>
+                                    ) : null}
+                                  </View>
+                                ) : (
+                                  <Text variant="caption" color={colors.brandDark} style={{ fontFamily: fonts.bodySemiBold }}>
+                                    + Set limit
+                                  </Text>
+                                )}
+                              </Card>
+                            </Pressable>
+                          );
+                        })}
+                        {pair.length === 1 ? <View style={styles.gridCell} /> : null}
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
+                {/* Compact Unset Categories Strip */}
+                {unsetCategories.length > 0 ? (
+                  <Card variant="solid" elevation="sm" padding={14} style={{ gap: 10 }}>
+                    <Text style={{ fontFamily: fonts.displaySemiBold, fontSize: 13.5, color: colors.ink }}>
+                      Add limit for another category
+                    </Text>
+                    <View style={styles.unsetWrap}>
+                      {unsetCategories.map((cat) => (
                         <Pressable
                           key={cat.categoryId}
                           onPress={() => {
@@ -230,77 +371,21 @@ export default function PlanTabScreen() {
                             setEditingCategory(cat);
                             editBudgetSheetRef.current?.present();
                           }}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Edit ${cat.name} budget`}
+                          style={[
+                            styles.unsetPill,
+                            { backgroundColor: colors.surfaceMuted, borderColor: colors.border },
+                          ]}
                         >
-                          <Card variant="solid" elevation="sm" padding={15}>
-                            <View style={styles.catTop}>
-                              <CategoryIcon slug={cat.slug} color={cat.color} size={38} />
-                              <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text
-                                  numberOfLines={1}
-                                  style={{ fontFamily: fonts.bodyBold, fontSize: 14, color: '#16191D' }}
-                                >
-                                  {cat.name}
-                                </Text>
-                                <Text variant="caption" color={colors.inkMuted}>
-                                  {cat.allocated > 0
-                                    ? `${formatCurrency(cat.spent, { currency })} of ${formatCurrency(cat.allocated, { currency })}`
-                                    : cat.spent > 0
-                                      ? `${formatCurrency(cat.spent, { currency })} spent · tap to set limit`
-                                      : 'Tap to set limit'}
-                                </Text>
-                              </View>
-                              <Badge
-                                label={
-                                  cat.allocated === 0
-                                    ? 'Unset'
-                                    : cat.status === 'over'
-                                      ? `${Math.round(pct)}% over`
-                                      : `${Math.round(pct)}%`
-                                }
-                                tone={badgeTone}
-                              />
-                            </View>
-
-                            {cat.allocated > 0 ? (
-                              <>
-                                <ProgressBar
-                                  progress={cat.spent / cat.allocated}
-                                  height={8}
-                                  color={statusColor}
-                                  style={{ marginTop: 12 }}
-                                />
-                                <View style={styles.catFooter}>
-                                  <Text
-                                    style={{
-                                      fontFamily: fonts.bodyMedium,
-                                      fontSize: 11.5,
-                                      color: cat.remaining < 0 ? colors.danger : colors.inkMuted,
-                                    }}
-                                  >
-                                    {cat.remaining < 0
-                                      ? `${formatCurrency(Math.abs(cat.remaining), { currency })} over limit`
-                                      : `${formatCurrency(cat.remaining, { currency })} left`}
-                                  </Text>
-
-                                  {cat.willExceedDayLabel ? (
-                                    <View style={[styles.paceWarn, { backgroundColor: colors.warningSoft }]}>
-                                      <AlertTriangle size={11} color={colors.warning} />
-                                      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 10.5, color: '#945B0A' }}>
-                                        On pace to exceed on the {cat.willExceedDayLabel}
-                                      </Text>
-                                    </View>
-                                  ) : null}
-                                </View>
-                              </>
-                            ) : null}
-                          </Card>
+                          <CategoryIcon slug={cat.slug} color={cat.color} size={22} />
+                          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: colors.ink }}>
+                            {cat.name}
+                          </Text>
                         </Pressable>
-                      );
-                    })}
-                </View>
-              </>
+                      ))}
+                    </View>
+                  </Card>
+                ) : null}
+              </MotiView>
             ) : null
           ) : goalsQuery.isPending ? (
             <Card variant="solid" elevation="sm" padding={16}>
@@ -318,7 +403,36 @@ export default function PlanTabScreen() {
               onAction={() => createGoalSheetRef.current?.present()}
             />
           ) : (
-            <View style={{ gap: 12 }}>
+            <MotiView from={{ opacity: 0, translateY: 6 }} animate={{ opacity: 1, translateY: 0 }} style={{ gap: 14 }}>
+              {/* Light-Dark Secondary Vault Summary Banner */}
+              <LinearGradient
+                colors={['#2B3137', '#363E45', '#2E3B37']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.vaultCard}
+              >
+                <View style={styles.vaultRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: '#B4C0BA' }}>
+                      Total tucked in vaults
+                    </Text>
+                    <Text
+                      tabular
+                      style={{ fontFamily: fonts.displayBold, fontSize: 25, color: '#FFFFFF', marginTop: 2 }}
+                    >
+                      {formatCurrency(goalsSummary.totalSaved, { currency })}
+                    </Text>
+                    <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 12, color: '#78E0B1', marginTop: 2 }}>
+                      Target {formatCurrency(goalsSummary.totalTarget, { currency, compact: true })} ·{' '}
+                      {goalsSummary.reachedCount}/{goals.length} reached
+                    </Text>
+                  </View>
+                  <View style={styles.vaultIconCircle}>
+                    <Target size={22} color="#5EE396" />
+                  </View>
+                </View>
+              </LinearGradient>
+
               {goals.map((g) => (
                 <GoalCardItem
                   key={g.id}
@@ -341,7 +455,7 @@ export default function PlanTabScreen() {
                   onCelebrateView={(goal) => setCelebrationGoal(goal)}
                 />
               ))}
-            </View>
+            </MotiView>
           )}
         </View>
       </ScrollView>
@@ -437,37 +551,74 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#22272B',
+    backgroundColor: '#2D343B',
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 999,
     minHeight: 40,
   },
+  askPlanPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    minHeight: 38,
+  },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 4,
+    marginTop: 2,
   },
-  catTop: {
+  gridRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
+    gap: 12,
   },
-  catFooter: {
+  gridCell: {
+    flex: 1,
+  },
+  bentoTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 8,
   },
-  paceWarn: {
+  miniWarnRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  },
+  unsetWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  unsetPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
     borderRadius: 999,
+    borderWidth: 1,
+  },
+  vaultCard: {
+    borderRadius: 22,
+    padding: 18,
+  },
+  vaultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  vaultIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: 'rgba(94,227,150,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

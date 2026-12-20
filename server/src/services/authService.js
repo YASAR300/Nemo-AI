@@ -83,6 +83,11 @@ export function formatProfile(row) {
     aiMemoryOptIn: row.ai_memory_opt_in,
     hideBalancesOnHome: row.hide_balances_on_home,
     deleteStatementAfterParse: row.delete_statement_after_parse ?? true,
+    avatarExpression: row.avatar_expression || 'happy',
+    themePreference: row.theme_preference || 'light',
+    hapticsEnabled: row.haptics_enabled ?? true,
+    reduceMotion: row.reduce_motion ?? false,
+    nemoVoiceEnabled: row.nemo_voice_enabled ?? true,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -722,9 +727,137 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
 }
 
 /**
- * Permanently delete user account after password confirmation.
+ * Change user email with uniqueness check and password confirmation (for local accounts).
  */
-export async function deleteAccount(userId, { password }) {
+export async function changeEmail(userId, { newEmail, password }) {
+  const normalized = normalizeEmail(newEmail);
+  const userRes = await query('SELECT id, email, password_hash FROM users WHERE id = $1 LIMIT 1', [
+    userId,
+  ]);
+  const userRow = userRes.rows[0];
+  if (!userRow) {
+    throw new AppError({ statusCode: 404, code: 'NOT_FOUND', message: 'User not found' });
+  }
+
+  if (userRow.email.toLowerCase() === normalized) {
+    return { user: formatUser({ ...userRow, email: normalized }), updated: false };
+  }
+
+  if (userRow.password_hash) {
+    if (!password) {
+      throw new AppError({
+        statusCode: 400,
+        code: 'PASSWORD_REQUIRED',
+        message: 'Current password is required to change your email',
+      });
+    }
+    const valid = await bcrypt.compare(password, userRow.password_hash);
+    if (!valid) {
+      throw new AppError({
+        statusCode: 401,
+        code: 'INVALID_CREDENTIALS',
+        message: 'Current password is incorrect',
+      });
+    }
+  }
+
+  const existing = await query('SELECT id FROM users WHERE LOWER(email) = $1 AND id <> $2 LIMIT 1', [
+    normalized,
+    userId,
+  ]);
+  if (existing.rows[0]) {
+    throw new AppError({
+      statusCode: 409,
+      code: 'EMAIL_TAKEN',
+      message: 'Another account already uses that email address',
+    });
+  }
+
+  const upd = await query(
+    'UPDATE users SET email = $1, updated_at = now() WHERE id = $2 RETURNING id, email, full_name, avatar_url, auth_provider, created_at',
+    [normalized, userId]
+  );
+  return { user: formatUser(upd.rows[0]), updated: true };
+}
+
+/**
+ * Export complete user financial data in structured JSON and spreadsheet-ready CSV formats.
+ */
+export async function exportUserData(userId) {
+  const [userRes, profileRes, incomeRes, recRes, debtsRes, txRes, budgetsRes, goalsRes, memoriesRes] =
+    await Promise.all([
+      query(
+        'SELECT id, email, full_name, auth_provider, created_at FROM users WHERE id = $1 LIMIT 1',
+        [userId]
+      ),
+      query('SELECT * FROM profiles WHERE user_id = $1 LIMIT 1', [userId]),
+      query('SELECT * FROM income_sources WHERE user_id = $1 ORDER BY created_at ASC', [userId]),
+      query('SELECT * FROM recurring_items WHERE user_id = $1 ORDER BY created_at ASC', [userId]),
+      query('SELECT * FROM debts WHERE user_id = $1 ORDER BY created_at ASC', [userId]),
+      query(
+        `SELECT t.*, c.name AS category_name, c.slug AS category_slug
+         FROM transactions t
+         LEFT JOIN categories c ON c.id = t.category_id
+         WHERE t.user_id = $1
+         ORDER BY t.occurred_on DESC, t.created_at DESC`,
+        [userId]
+      ),
+      query('SELECT * FROM budgets WHERE user_id = $1 ORDER BY month DESC', [userId]),
+      query('SELECT * FROM goals WHERE user_id = $1 ORDER BY created_at DESC', [userId]),
+      query(
+        'SELECT id, category, content, created_at FROM user_memories WHERE user_id = $1 AND is_active = true',
+        [userId]
+      ),
+    ]);
+
+  const jsonPayload = {
+    exportedAt: new Date().toISOString(),
+    app: 'Nemo AI',
+    user: formatUser(userRes.rows[0]),
+    profile: formatProfile(profileRes.rows[0]),
+    incomeSources: incomeRes.rows,
+    recurringItems: recRes.rows,
+    debts: debtsRes.rows,
+    budgets: budgetsRes.rows,
+    goals: goalsRes.rows,
+    memories: memoriesRes.rows,
+    transactions: txRes.rows,
+  };
+
+  const escapeCsv = (val) => {
+    const s = String(val ?? '');
+    if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  };
+
+  const csvLines = [
+    ['Date', 'Type', 'Amount', 'Category', 'Merchant', 'Description', 'Source', 'Note'].join(','),
+    ...txRes.rows.map((t) =>
+      [
+        escapeCsv(t.occurred_on ? String(t.occurred_on).slice(0, 10) : ''),
+        escapeCsv(t.type),
+        escapeCsv(t.amount),
+        escapeCsv(t.category_name || 'Uncategorised'),
+        escapeCsv(t.merchant || ''),
+        escapeCsv(t.description || ''),
+        escapeCsv(t.source || 'manual'),
+        escapeCsv(t.note || ''),
+      ].join(',')
+    ),
+  ];
+
+  return {
+    exportedAt: jsonPayload.exportedAt,
+    transactionCount: txRes.rows.length,
+    json: jsonPayload,
+    csv: csvLines.join('\n'),
+  };
+}
+
+/**
+ * Permanently delete user account after password (or explicit DELETE confirmation for OAuth accounts).
+ */
+export async function deleteAccount(userId, { password, confirmation }) {
   const userRes = await query('SELECT id, password_hash FROM users WHERE id = $1 LIMIT 1', [
     userId,
   ]);
@@ -734,6 +867,13 @@ export async function deleteAccount(userId, { password }) {
   }
 
   if (userRow.password_hash) {
+    if (!password) {
+      throw new AppError({
+        statusCode: 400,
+        code: 'PASSWORD_REQUIRED',
+        message: 'Password is required to delete account',
+      });
+    }
     const valid = await bcrypt.compare(password, userRow.password_hash);
     if (!valid) {
       throw new AppError({
@@ -742,6 +882,12 @@ export async function deleteAccount(userId, { password }) {
         message: 'Incorrect password',
       });
     }
+  } else if (String(confirmation || '').trim().toUpperCase() !== 'DELETE') {
+    throw new AppError({
+      statusCode: 400,
+      code: 'CONFIRMATION_REQUIRED',
+      message: 'Please type DELETE to confirm permanent account removal',
+    });
   }
 
   await query('DELETE FROM users WHERE id = $1', [userId]);

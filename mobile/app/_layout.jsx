@@ -9,7 +9,7 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import * as Linking from 'expo-linking';
-import { SplashScreen, Stack, useRouter, useSegments } from 'expo-router';
+import { SplashScreen, Stack, useGlobalSearchParams, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { LogBox, StyleSheet } from 'react-native';
@@ -22,8 +22,11 @@ import { OfflineBanner } from '@/components/feedback/OfflineBanner';
 import { NemoGlobalOverlay } from '@/components/nemo';
 import { Toaster, showToast } from '@/components/ui';
 import { AnimatedSplash } from '@/features/auth';
+import { NemoForegroundBanner } from '@/features/notifications/NemoForegroundBanner';
+import { useNotificationSchedulerSync } from '@/hooks/useNotificationSchedulerSync';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider, useTheme } from '@/theme';
+import { attachNotificationListeners, resolveNotificationRoute } from '@/utils/notifications';
 import { parseOAuthCallbackUrl } from '@/utils/oauthCallback';
 
 if (__DEV__) {
@@ -54,6 +57,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function RouteGuard({ children }) {
   const router = useRouter();
   const segments = useSegments();
+  const globalParams = useGlobalSearchParams();
   const status = useAuthStore((s) => s.status);
   const isBootstrapped = useAuthStore((s) => s.isBootstrapped);
   const hasSeenIntro = useAuthStore((s) => s.hasSeenIntro);
@@ -69,22 +73,75 @@ function RouteGuard({ children }) {
     const inTabs = rootSegment === '(tabs)';
     const inStatement = rootSegment === 'statement';
     const inChat = rootSegment === 'chat';
+    const inNotifications = rootSegment === 'notifications';
+    const inSettings = rootSegment === 'settings';
     const inVoiceOnboarding = inOnboarding && segments[1] === 'voice';
+    const inEditOnboarding = inOnboarding && globalParams?.edit === '1';
 
     if (status === 'signedOut' && !inAuth) {
       router.replace(hasSeenIntro ? '/(auth)/login' : '/(auth)/intro');
     } else if (status === 'onboarding' && !inOnboarding && !inStatement) {
       router.replace('/(onboarding)');
-    } else if (status === 'signedIn' && !inTabs && !inStatement && !inChat && !inVoiceOnboarding) {
+    } else if (
+      status === 'signedIn' &&
+      !inTabs &&
+      !inStatement &&
+      !inChat &&
+      !inNotifications &&
+      !inSettings &&
+      !inVoiceOnboarding &&
+      !inEditOnboarding
+    ) {
       router.replace('/(tabs)');
     }
-  }, [isBootstrapped, status, hasSeenIntro, segments, router]);
+  }, [isBootstrapped, status, hasSeenIntro, segments, globalParams?.edit, router]);
 
   return children;
 }
 
+function NotificationBridge({ children }) {
+  const router = useRouter();
+  const status = useAuthStore((s) => s.status);
+  const [fgBanner, setFgBanner] = useState(null);
+
+  useNotificationSchedulerSync();
+
+  useEffect(() => {
+    const detach = attachNotificationListeners({
+      onForegroundNotification: (notif) => {
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+        setFgBanner(notif);
+      },
+      onTapNotification: (data) => {
+        if (useAuthStore.getState().status === 'signedOut') return;
+        const target = resolveNotificationRoute(data);
+        router.push(target);
+      },
+    });
+    return detach;
+  }, [router]);
+
+  return (
+    <>
+      {children}
+      {status !== 'signedOut' ? (
+        <NemoForegroundBanner
+          notification={fgBanner}
+          onDismiss={() => setFgBanner(null)}
+          onPress={(notif) => {
+            setFgBanner(null);
+            const target = resolveNotificationRoute(notif?.data || {});
+            router.push(target);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function AppShell() {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const bootstrap = useAuthStore((s) => s.bootstrap);
   const completeSupabaseGoogleAuth = useAuthStore((s) => s.completeSupabaseGoogleAuth);
   const completeOAuthTokens = useAuthStore((s) => s.completeOAuthTokens);
@@ -166,18 +223,20 @@ function AppShell() {
         <KeyboardProvider>
           <BottomSheetModalProvider>
             <QueryClientProvider client={queryClient}>
-              <StatusBar style="dark" />
-              {splashDone ? (
-                <RouteGuard>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      contentStyle: { backgroundColor: colors.background },
-                      animation: 'fade_from_bottom',
-                    }}
-                  />
-                </RouteGuard>
-              ) : null}
+              <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+              <NotificationBridge>
+                {splashDone ? (
+                  <RouteGuard>
+                    <Stack
+                      screenOptions={{
+                        headerShown: false,
+                        contentStyle: { backgroundColor: colors.background },
+                        animation: 'fade_from_bottom',
+                      }}
+                    />
+                  </RouteGuard>
+                ) : null}
+              </NotificationBridge>
               <OfflineBanner />
               <NemoGlobalOverlay />
               <Toaster />

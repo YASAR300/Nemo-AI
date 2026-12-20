@@ -5,10 +5,12 @@ import Animated, {
   interpolate,
   interpolateColor,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { usePreferencesStore } from '@/store/usePreferencesStore';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 import { Text } from './Text';
@@ -46,6 +48,9 @@ export function Input({
   ...rest
 }) {
   const { colors, fonts, motion, radius, spacing } = useTheme();
+  const osReducedMotion = useReducedMotion();
+  const userReduceMotion = usePreferencesStore((s) => s.reduceMotion);
+  const reducedMotion = Boolean(osReducedMotion || userReduceMotion);
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(secureTextEntry);
 
@@ -55,25 +60,31 @@ export function Input({
   const shakeX = useSharedValue(0);
 
   useEffect(() => {
-    floatAnim.value = withTiming(isFloated ? 1 : 0, { duration: motion.durations.fast });
-  }, [isFloated, floatAnim, motion.durations.fast]);
+    floatAnim.value = withTiming(isFloated ? 1 : 0, {
+      duration: reducedMotion ? 0 : motion.durations.fast,
+    });
+  }, [isFloated, floatAnim, motion.durations.fast, reducedMotion]);
 
   useEffect(() => {
-    focusAnim.value = withTiming(focused ? 1 : 0, { duration: motion.durations.fast });
-  }, [focused, focusAnim, motion.durations.fast]);
+    focusAnim.value = withTiming(focused ? 1 : 0, {
+      duration: reducedMotion ? 0 : motion.durations.fast,
+    });
+  }, [focused, focusAnim, motion.durations.fast, reducedMotion]);
 
   useEffect(() => {
     if (error) {
       triggerHaptic('error');
-      shakeX.value = withSequence(
-        withTiming(-7, { duration: 45 }),
-        withTiming(7, { duration: 45 }),
-        withTiming(-5, { duration: 45 }),
-        withTiming(5, { duration: 45 }),
-        withTiming(0, { duration: 45 })
-      );
+      if (!reducedMotion) {
+        shakeX.value = withSequence(
+          withTiming(-7, { duration: 45 }),
+          withTiming(7, { duration: 45 }),
+          withTiming(-5, { duration: 45 }),
+          withTiming(5, { duration: 45 }),
+          withTiming(0, { duration: 45 })
+        );
+      }
     }
-  }, [error, shakeX]);
+  }, [error, shakeX, reducedMotion]);
 
   const containerStyle = useAnimatedStyle(() => {
     const borderColor = error

@@ -5,6 +5,7 @@ export { apiClient, fetchHealth, HOST_URL, normalizeApiError, registerForceLogou
 export { dashboardApi } from './dashboardApi';
 export { goalApi } from './goalApi';
 export { invalidateFinanceQueries } from './invalidateFinance';
+export { notificationApi } from './notificationApi';
 export { onboardingApi } from './onboardingApi';
 export { profileApi } from './profileApi';
 export { queryClient, setupQueryManagers } from './queryClient';

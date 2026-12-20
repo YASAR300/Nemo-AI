@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -10,6 +11,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { usePreferencesStore } from '@/store/usePreferencesStore';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 import { Text } from './Text';
@@ -68,6 +70,9 @@ export function Button({
   ...rest
 }) {
   const { colors, fonts, motion, radius, shadows, spacing } = useTheme();
+  const osReducedMotion = useReducedMotion();
+  const userReduceMotion = usePreferencesStore((s) => s.reduceMotion);
+  const reducedMotion = Boolean(osReducedMotion || userReduceMotion);
   const scale = useSharedValue(1);
   const isDisabled = disabled || loading;
 
@@ -75,7 +80,7 @@ export function Button({
     transform: [{ scale: scale.value }],
   }));
 
-  const heightMap = { sm: 40, md: 50, lg: 56 };
+  const heightMap = { sm: 44, md: 50, lg: 56 };
   const fontSizeMap = { sm: 13, md: 15, lg: 16 };
   const paddingMap = { sm: spacing.base, md: spacing.xl, lg: spacing.xl };
 
@@ -89,11 +94,12 @@ export function Button({
           : colors.brand;
 
   const handlePressIn = () => {
-    if (isDisabled) return;
+    if (isDisabled || reducedMotion) return;
     scale.value = withSpring(0.965, motion.springs.snappy);
   };
 
   const handlePressOut = () => {
+    if (reducedMotion) return;
     scale.value = withSpring(1, motion.springs.snappy);
   };
 
@@ -172,6 +178,7 @@ export function Button({
       onPress={handlePress}
       disabled={isDisabled}
       accessibilityRole="button"
+      accessibilityLabel={rest.accessibilityLabel || title}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={containerStyle}
       {...rest}

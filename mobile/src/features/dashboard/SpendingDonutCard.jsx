@@ -16,14 +16,16 @@ import { BasisBadge } from './BasisBadge';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-const DONUT_SIZE = 186;
+const DONUT_SIZE = 200;
 const CENTER = DONUT_SIZE / 2;
-const RADIUS = 68;
-const STROKE_BASE = 22;
+const RADIUS = 74;
+const STROKE_BASE = 20;
+const STROKE_SELECTED = 24;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-function DonutSlice({ seg, index, isSelected, sweep, onSelect }) {
-  const targetVisible = Math.max(0, seg.arcLen - (seg.arcLen > 8 ? 3 : 0));
+function DonutSlice({ seg, index, isSelected, hasMultiple, sweep, onSelect }) {
+  const gap = hasMultiple ? Math.min(3, seg.arcLen * 0.25) : 0;
+  const targetVisible = Math.max(hasMultiple ? 2 : 0, seg.arcLen - gap);
   const animatedProps = useAnimatedProps(() => {
     const visibleLength = targetVisible * sweep.value;
     return {
@@ -31,24 +33,24 @@ function DonutSlice({ seg, index, isSelected, sweep, onSelect }) {
     };
   }, [targetVisible]);
 
-  const rotationDeg = -90 + (seg.startOffset / CIRCUMFERENCE) * 360;
+  const rotationDeg = -90 + ((seg.startOffset + gap / 2) / CIRCUMFERENCE) * 360;
 
   return (
-    <AnimatedCircle
-      cx={CENTER}
-      cy={CENTER}
-      r={RADIUS}
-      fill="none"
-      stroke={seg.color}
-      strokeWidth={isSelected ? STROKE_BASE + 7 : STROKE_BASE}
-      strokeLinecap="round"
-      strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-      animatedProps={animatedProps}
-      opacity={isSelected ? 1 : 0.88}
-      rotation={rotationDeg}
-      origin={`${CENTER}, ${CENTER}`}
-      onPress={() => onSelect(index)}
-    />
+    <G rotation={rotationDeg} originX={CENTER} originY={CENTER}>
+      <AnimatedCircle
+        cx={CENTER}
+        cy={CENTER}
+        r={RADIUS}
+        fill="none"
+        stroke={seg.color}
+        strokeWidth={isSelected ? STROKE_SELECTED : STROKE_BASE}
+        strokeLinecap="butt"
+        strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+        animatedProps={animatedProps}
+        opacity={isSelected ? 1 : 0.86}
+        onPress={() => onSelect(index)}
+      />
+    </G>
   );
 }
 
@@ -151,6 +153,7 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
                     seg={seg}
                     index={idx}
                     isSelected={idx === selectedIndex}
+                    hasMultiple={segments.length > 1}
                     sweep={sweep}
                     onSelect={handleSelect}
                   />
@@ -165,7 +168,7 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
                   fontFamily: fonts.bodySemiBold,
                   fontSize: 11.5,
                   color: colors.inkMuted,
-                  maxWidth: 102,
+                  maxWidth: 108,
                   textAlign: 'center',
                 }}
               >
@@ -176,7 +179,7 @@ export const SpendingDonutCard = memo(function SpendingDonutCard({
                 adjustsFontSizeToFit
                 style={{
                   fontFamily: fonts.displayBold,
-                  fontSize: 18,
+                  fontSize: 19,
                   color: '#16191D',
                   fontVariant: ['tabular-nums'],
                   marginTop: 2,

@@ -6,6 +6,7 @@ import { logger } from '../../config/logger.js';
 import { query, withTransaction } from '../../db/pool.js';
 import { AppError } from '../../utils/errors.js';
 import { roundMoney } from '../../utils/money.js';
+import { dispatchNotification } from '../notificationService.js';
 import { categoriseByRules, detectRecurringIndices } from './categoriser.js';
 import {
   batchCategoriseWithLlm,
@@ -453,6 +454,14 @@ export async function runStatementExtractionJob({ statementId, userId, password 
       { statementId, pageCount, transactionCount: stagedRows.length },
       'Statement extraction completed'
     );
+
+    dispatchNotification(userId, {
+      type: 'statement_ready',
+      title: 'Your bank statement is ready!',
+      body: `Nemo found ${stagedRows.length} transactions across ${pageCount} pages. Tap to review and import.`,
+      data: { route: `/statement/${statementId}`, statementId },
+      dedupeKey: `statement_ready:${statementId}`,
+    }).catch(() => {});
   } catch (err) {
     const code = err instanceof AppError ? err.code : 'EXTRACTION_FAILED';
     const message =

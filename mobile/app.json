@@ -9,10 +9,23 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.nemo.app"
+      "bundleIdentifier": "com.nemo.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Nemo AI uses your microphone when you choose voice onboarding or voice chat.",
+        "NSSpeechRecognitionUsageDescription": "Nemo AI converts your spoken answers into structured financial entries.",
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      }
     },
     "android": {
       "package": "com.nemo.app",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E8F7EF",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -55,7 +68,8 @@
       ],
       "react-native-blob-util",
       "expo-speech-recognition",
-      "expo-audio"
+      "expo-audio",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": false

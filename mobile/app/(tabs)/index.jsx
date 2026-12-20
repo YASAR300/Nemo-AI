@@ -119,12 +119,9 @@ export default function DashboardHomeScreen() {
   );
 
   const handleBellPress = useCallback(() => {
-    const unread = data?.unreadNotificationsCount || 0;
-    showToast.info(
-      unread > 0 ? `${unread} unread alert${unread === 1 ? '' : 's'}` : 'All caught up',
-      'Full notification inbox & reminders arrive in Step 11.'
-    );
-  }, [data?.unreadNotificationsCount]);
+    triggerHaptic('select');
+    router.push('/notifications');
+  }, [router]);
 
   const fallbackFirstName = user?.fullName?.trim()?.split(/\s+/)?.[0] || 'there';
 

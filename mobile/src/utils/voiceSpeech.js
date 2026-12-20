@@ -1,6 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 import { onboardingApi } from '@/api/onboardingApi';
+import { usePreferencesStore } from '@/store/usePreferencesStore';
 
 let activePlayer = null;
 let activePlayerSub = null;
@@ -177,7 +178,7 @@ export async function speakNemoLine(
   const myToken = ++speechToken;
   cleanupActiveAudioPlayer();
 
-  if (muted || !text) {
+  if (muted || !text || !usePreferencesStore.getState().nemoVoiceEnabled) {
     onDone?.();
     return;
   }

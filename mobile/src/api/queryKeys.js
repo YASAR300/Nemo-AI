@@ -47,6 +47,12 @@ export const queryKeys = {
   },
   insights: {
     all: ['insights'],
+    weeklyRecap: ['insights', 'weekly-recap'],
+  },
+  notifications: {
+    all: ['notifications'],
+    list: ['notifications', 'list'],
+    preferences: ['notifications', 'preferences'],
   },
   chat: {
     all: ['chat'],

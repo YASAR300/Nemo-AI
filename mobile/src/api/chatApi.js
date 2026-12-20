@@ -69,65 +69,34 @@ export async function deleteChatMemory(memoryId) {
   return unwrapResponse(apiClient.delete(`/chat/memories/${memoryId}`));
 }
 
-/**
- * Open an SSE streaming request via expo/fetch (supports React Native ReadableStream).
- * Retries once automatically after refreshing expired JWT via apiClient.
- */
-export async function streamChatMessage({
-  conversationId,
-  content,
-  contextNote,
-  signal,
-  onEvent,
-}) {
-  const attemptFetch = async (forceRefresh = false) => {
-    if (forceRefresh) {
-      await apiClient.get('/auth/me');
-    }
-    const token = await getAccessToken();
-    return expoFetch(`${API_BASE_URL}/chat/conversations/${conversationId}/messages`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        content,
-        ...(contextNote ? { contextNote } : {}),
-      }),
-      signal,
-    });
-  };
-
-  let response = await attemptFetch(false);
-  if (response.status === 401) {
-    response = await attemptFetch(true);
-  }
-
-  if (!response.ok) {
-    let message = 'Nemo could not respond right now. Please try again.';
+function createUtf8Decoder() {
+  if (typeof TextDecoder === 'function') {
     try {
-      const errJson = await response.json();
-      message = errJson?.error?.message || message;
+      const dec = new TextDecoder('utf-8');
+      return (bytes) => dec.decode(bytes, { stream: true });
     } catch {
-      // Fallback to default message
+      // Fallback below
     }
-    const err = new Error(message);
-    err.status = response.status;
-    throw err;
   }
+  return (bytes) => {
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 1) {
+      out += String.fromCharCode(bytes[i]);
+    }
+    try {
+      return decodeURIComponent(escape(out));
+    } catch {
+      return out;
+    }
+  };
+}
 
-  if (!response.body) {
-    throw new Error('Streaming is not supported by this response.');
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
+function createSseFrameDispatcher(onEvent) {
   let buffer = '';
 
   const dispatchFrame = (rawFrame) => {
-    const lines = rawFrame.split('\n');
+    const normalized = rawFrame.replace(/\r\n/g, '\n');
+    const lines = normalized.split('\n');
     let eventName = 'message';
     const dataLines = [];
 
@@ -145,31 +114,252 @@ export async function streamChatMessage({
       const parsed = JSON.parse(rawData);
       onEvent?.(eventName, parsed);
     } catch {
-      // Ignore malformed trailing frame
+      // Ignore malformed frame
     }
   };
 
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
+  return {
+    pushText(chunkText) {
+      if (!chunkText) return;
+      buffer += chunkText.replace(/\r\n/g, '\n');
       const frames = buffer.split('\n\n');
       buffer = frames.pop() || '';
       for (const frame of frames) {
         if (frame.trim()) dispatchFrame(frame);
       }
+    },
+    flush() {
+      if (buffer.trim()) {
+        dispatchFrame(buffer);
+      }
+      buffer = '';
+    },
+  };
+}
+
+async function streamWithXhr({
+  url,
+  token,
+  payloadStr,
+  signal,
+  onEvent,
+}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const parser = createSseFrameDispatcher(onEvent);
+    let seenLen = 0;
+    let settled = false;
+
+    const finishError = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    const onAbort = () => {
+      try {
+        xhr.abort();
+      } catch {
+        // Ignore abort errors
+      }
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      finishError(abortErr);
+    };
+
+    if (signal) {
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener?.('abort', onAbort, { once: true });
     }
-    if (buffer.trim()) {
-      dispatchFrame(buffer);
+
+    const drainIncremental = () => {
+      const fullText = xhr.responseText || '';
+      if (fullText.length > seenLen) {
+        const delta = fullText.slice(seenLen);
+        seenLen = fullText.length;
+        parser.pushText(delta);
+      }
+    };
+
+    xhr.open('POST', url, true);
+    xhr.timeout = 45000;
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.setRequestHeader('Accept', 'text/event-stream');
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     }
+
+    xhr.onprogress = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        drainIncremental();
+      }
+    };
+
+    xhr.onload = () => {
+      signal?.removeEventListener?.('abort', onAbort);
+      if (settled) return;
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        drainIncremental();
+        parser.flush();
+        settled = true;
+        resolve();
+        return;
+      }
+
+      let message = 'Nemo could not respond right now. Please try again.';
+      try {
+        const errJson = JSON.parse(xhr.responseText || '{}');
+        message = errJson?.error?.message || message;
+      } catch {
+        // Ignore non-JSON error text
+      }
+      const err = new Error(message);
+      err.status = xhr.status;
+      finishError(err);
+    };
+
+    xhr.onerror = () => {
+      signal?.removeEventListener?.('abort', onAbort);
+      finishError(new Error('Network error while connecting to Nemo.'));
+    };
+
+    xhr.ontimeout = () => {
+      signal?.removeEventListener?.('abort', onAbort);
+      finishError(new Error('Request timed out. Please try again.'));
+    };
+
+    xhr.send(payloadStr);
+  });
+}
+
+async function streamWithExpoFetch({
+  url,
+  token,
+  payloadStr,
+  signal,
+  onEvent,
+}) {
+  const response = await expoFetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: payloadStr,
+    signal,
+  });
+
+  if (!response.ok) {
+    let message = 'Nemo could not respond right now. Please try again.';
+    try {
+      const errJson = await response.json();
+      message = errJson?.error?.message || message;
+    } catch {
+      // Fallback
+    }
+    const err = new Error(message);
+    err.status = response.status;
+    throw err;
+  }
+
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const unsupportedErr = new Error('Streaming reader unavailable');
+    unsupportedErr.canFallbackToXhr = true;
+    throw unsupportedErr;
+  }
+
+  const reader = response.body.getReader();
+  const decode = createUtf8Decoder();
+  const parser = createSseFrameDispatcher(onEvent);
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parser.pushText(decode(value));
+    }
+    parser.flush();
   } finally {
     try {
-      reader.releaseLock();
+      reader.releaseLock?.();
     } catch {
-      // Ignore lock release errors
+      // Ignore release errors
     }
+  }
+}
+
+/**
+ * Open an SSE streaming request via expo/fetch (with transparent XMLHttpRequest progressive fallback
+ * on Hermes builds where ReadableStream/TextDecoder is unsupported) and automatic 401 refresh retry.
+ */
+export async function streamChatMessage({
+  conversationId,
+  content,
+  contextNote,
+  signal,
+  onEvent,
+}) {
+  const url = `${API_BASE_URL}/chat/conversations/${conversationId}/messages`;
+  const payloadStr = JSON.stringify({
+    content,
+    ...(contextNote ? { contextNote } : {}),
+  });
+
+  const runOnce = async (forceRefresh = false) => {
+    if (forceRefresh) {
+      await apiClient.get('/auth/me');
+    }
+    const token = await getAccessToken();
+
+    let receivedAnyEvent = false;
+    const trackedOnEvent = (evName, payload) => {
+      receivedAnyEvent = true;
+      onEvent?.(evName, payload);
+    };
+
+    const canUseExpoFetch =
+      typeof expoFetch === 'function' && typeof ReadableStream === 'function';
+
+    if (canUseExpoFetch) {
+      try {
+        await streamWithExpoFetch({
+          url,
+          token,
+          payloadStr,
+          signal,
+          onEvent: trackedOnEvent,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError' || err?.status || receivedAnyEvent) {
+          throw err;
+        }
+        // Runtime compatibility issue in expo/fetch before response started -> use XHR progressive SSE
+      }
+    }
+
+    await streamWithXhr({
+      url,
+      token,
+      payloadStr,
+      signal,
+      onEvent: trackedOnEvent,
+    });
+  };
+
+  try {
+    await runOnce(false);
+  } catch (err) {
+    if (err?.status === 401) {
+      await runOnce(true);
+      return;
+    }
+    throw err;
   }
 }
 

@@ -117,7 +117,9 @@ export const DashboardHeader = memo(function DashboardHeader({
             triggerHaptic('tap');
             onPressBell?.();
           }}
-          accessibilityLabel="Notifications"
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
           style={[
             styles.bellBtn,
             {
@@ -168,15 +170,15 @@ const styles = StyleSheet.create({
   monthPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 38,
+    height: 40,
     borderRadius: 999,
     borderWidth: 1,
     paddingHorizontal: 6,
   },
   chevronBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -187,9 +189,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   bellBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

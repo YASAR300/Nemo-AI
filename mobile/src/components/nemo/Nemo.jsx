@@ -11,6 +11,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { usePreferencesStore } from '@/store/usePreferencesStore';
 import { useTheme } from '@/theme';
 import { triggerHaptic } from '@/utils/haptics';
 import { NEMO_ASSETS, NemoFallbackVector } from './nemoAssets';
@@ -39,12 +40,16 @@ export const Nemo = memo(function Nemo({
   speaking = false,
   interactive = true,
   paused = false,
+  showShadow = true,
   usePlaceholder = false,
   onPress,
+  onEasterEgg,
   style,
 }) {
   const { colors, motion } = useTheme();
-  const reducedMotion = useReducedMotion();
+  const osReducedMotion = useReducedMotion();
+  const userReduceMotion = usePreferencesStore((s) => s.reduceMotion);
+  const reducedMotion = Boolean(osReducedMotion || userReduceMotion);
 
   const [overrideExpr, setOverrideExpr] = useState(null);
   const [imageError, setImageError] = useState(false);
@@ -55,6 +60,8 @@ export const Nemo = memo(function Nemo({
   const blinkTimerRef = useRef(null);
   const blinkRestoreRef = useRef(null);
   const mountedExprRef = useRef(expression);
+  const rapidTapCountRef = useRef(0);
+  const rapidTapResetRef = useRef(null);
 
   const activeExpression = overrideExpr || expression;
 
@@ -66,6 +73,7 @@ export const Nemo = memo(function Nemo({
   const tiltDeg = useSharedValue(0);
   const shakeX = useSharedValue(0);
   const jumpY = useSharedValue(0);
+  const spinDeg = useSharedValue(0);
 
   // Squash & stretch when expression prop changes (skip on initial mount for instant boot)
   useEffect(() => {
@@ -203,11 +211,42 @@ export const Nemo = memo(function Nemo({
   useEffect(() => {
     return () => {
       clearTimeout(tapTimerRef.current);
+      clearTimeout(rapidTapResetRef.current);
     };
   }, []);
 
   const handleTap = () => {
     if (!interactive) return;
+
+    // 5 rapid taps within 2.4s triggers the celebratory spin + coin-confetti easter egg
+    rapidTapCountRef.current += 1;
+    clearTimeout(rapidTapResetRef.current);
+    if (rapidTapCountRef.current >= 5) {
+      rapidTapCountRef.current = 0;
+      triggerHaptic('success');
+      if (!reducedMotion) {
+        spinDeg.value = 0;
+        spinDeg.value = withTiming(360, { duration: 640, easing: Easing.out(Easing.cubic) }, () => {
+          spinDeg.value = 0;
+        });
+        jumpY.value = withSequence(
+          withSpring(-18, motion.springs.bouncy),
+          withSpring(0, motion.springs.gentle)
+        );
+        setConfettiKey((k) => k + 1);
+      }
+      setOverrideExpr('celebrating');
+      clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = setTimeout(() => setOverrideExpr(null), 1600);
+      onEasterEgg?.();
+      onPress?.();
+      return;
+    }
+
+    rapidTapResetRef.current = setTimeout(() => {
+      rapidTapCountRef.current = 0;
+    }, 2400);
+
     triggerHaptic('tap');
 
     if (!reducedMotion) {
@@ -240,7 +279,7 @@ export const Nemo = memo(function Nemo({
       transform: [
         { translateX: shakeX.value },
         { translateY: floatY.value + jumpY.value + breathAnchorShift },
-        { rotate: `${tiltDeg.value}deg` },
+        { rotate: `${tiltDeg.value + spinDeg.value}deg` },
         { scaleX: reactScaleX.value * speakScale.value },
         { scaleY: breathY.value * reactScaleY.value * speakScale.value },
       ],
@@ -294,14 +333,16 @@ export const Nemo = memo(function Nemo({
       </Pressable>
 
       {/* Lightweight ground shadow scaling opposite to float */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.groundShadow,
-          { width: shadowWidth, backgroundColor: colors.shadow },
-          shadowStyle,
-        ]}
-      />
+      {showShadow ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.groundShadow,
+            { width: shadowWidth, backgroundColor: colors.shadow },
+            shadowStyle,
+          ]}
+        />
+      ) : null}
     </View>
   );
 });
