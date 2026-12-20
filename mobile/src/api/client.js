@@ -134,6 +134,20 @@ apiClient.interceptors.request.use(async (config) => {
   return config;
 });
 
+function isExplicitAuthFailure(err) {
+  const status = err?.response?.status ?? err?.status ?? null;
+  const code = err?.response?.data?.error?.code || err?.code || '';
+  const msg = err?.message || '';
+  if (status === 401 || status === 403) return true;
+  if (msg === 'NO_REFRESH_TOKEN' || msg === 'INVALID_REFRESH_RESPONSE') return true;
+  return [
+    'TOKEN_EXPIRED',
+    'TOKEN_REUSE_DETECTED',
+    'INVALID_TOKEN',
+    'USER_NOT_FOUND',
+  ].includes(code);
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -154,8 +168,10 @@ apiClient.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${nextAccessToken}`;
         return apiClient(originalRequest);
       } catch (refreshErr) {
-        await clearTokens();
-        onForceLogout?.();
+        if (isExplicitAuthFailure(refreshErr)) {
+          await clearTokens();
+          onForceLogout?.();
+        }
         return Promise.reject(refreshErr);
       }
     }

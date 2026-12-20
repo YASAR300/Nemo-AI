@@ -1,8 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 const ACCESS_KEY = 'nemo_access_token';
 const REFRESH_KEY = 'nemo_refresh_token';
+const SESSION_CACHE_KEY = '@nemo/cached_session_v1';
 
 let memoryAccessToken = null;
 let memoryRefreshToken = null;
@@ -67,5 +69,32 @@ export async function getRefreshToken() {
 export async function clearTokens() {
   memoryAccessToken = null;
   memoryRefreshToken = null;
-  await Promise.all([deleteItem(ACCESS_KEY), deleteItem(REFRESH_KEY)]);
+  await Promise.all([
+    deleteItem(ACCESS_KEY),
+    deleteItem(REFRESH_KEY),
+    AsyncStorage.removeItem(SESSION_CACHE_KEY).catch(() => {}),
+  ]);
+}
+
+export async function saveCachedSession(session) {
+  try {
+    if (!session?.user) return;
+    await AsyncStorage.setItem(
+      SESSION_CACHE_KEY,
+      JSON.stringify({ user: session.user, profile: session.profile || null })
+    );
+  } catch {
+    // Non-critical cache
+  }
+}
+
+export async function getCachedSession() {
+  try {
+    const raw = await AsyncStorage.getItem(SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.user ? parsed : null;
+  } catch {
+    return null;
+  }
 }

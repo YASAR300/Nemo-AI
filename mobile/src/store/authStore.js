@@ -10,7 +10,9 @@ import { getHasSeenIntro, setHasSeenIntro } from '@/utils/onboardingPrefs';
 import {
   clearTokens,
   getAccessToken,
+  getCachedSession,
   getRefreshToken,
+  saveCachedSession,
   saveTokens,
 } from '@/utils/tokenStorage';
 
@@ -60,6 +62,7 @@ export const useAuthStore = create((set, get) => ({
 
       const data = await authApi.getMe();
       usePreferencesStore.getState().hydrateFromProfile(data.profile);
+      await saveCachedSession({ user: data.user, profile: data.profile });
       set({
         user: data.user,
         profile: data.profile,
@@ -67,10 +70,34 @@ export const useAuthStore = create((set, get) => ({
         hasSeenIntro: seenIntro,
         isBootstrapped: true,
       });
-    } catch {
-      await clearTokens();
-      queryClient.clear();
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      const isAuthRejected =
+        normalized.status === 401 ||
+        normalized.status === 403 ||
+        ['TOKEN_EXPIRED', 'TOKEN_REUSE_DETECTED', 'INVALID_TOKEN', 'USER_NOT_FOUND'].includes(
+          normalized.code
+        );
+
+      const cached = !isAuthRejected ? await getCachedSession() : null;
       const seenIntro = await getHasSeenIntro();
+
+      if (cached?.user) {
+        usePreferencesStore.getState().hydrateFromProfile(cached.profile);
+        set({
+          user: cached.user,
+          profile: cached.profile,
+          status: deriveStatus(cached.profile),
+          hasSeenIntro: seenIntro,
+          isBootstrapped: true,
+        });
+        return;
+      }
+
+      if (isAuthRejected) {
+        await clearTokens();
+        queryClient.clear();
+      }
       set({
         user: null,
         profile: null,
@@ -95,6 +122,8 @@ export const useAuthStore = create((set, get) => ({
         deviceInfo: getDeviceInfo(),
       });
       await saveTokens(data.tokens);
+      usePreferencesStore.getState().hydrateFromProfile(data.profile);
+      await saveCachedSession({ user: data.user, profile: data.profile });
       set({
         user: data.user,
         profile: data.profile,
@@ -116,6 +145,7 @@ export const useAuthStore = create((set, get) => ({
       });
       await saveTokens(data.tokens);
       usePreferencesStore.getState().hydrateFromProfile(data.profile);
+      await saveCachedSession({ user: data.user, profile: data.profile });
       set({
         user: data.user,
         profile: data.profile,
@@ -148,6 +178,7 @@ export const useAuthStore = create((set, get) => ({
   refreshMe: async () => {
     const data = await authApi.getMe();
     usePreferencesStore.getState().hydrateFromProfile(data.profile);
+    await saveCachedSession({ user: data.user, profile: data.profile });
     set({
       user: data.user,
       profile: data.profile,
@@ -157,11 +188,13 @@ export const useAuthStore = create((set, get) => ({
   },
 
   setUser: (user) => {
+    saveCachedSession({ user, profile: get().profile });
     set({ user });
   },
 
   setProfile: (profile) => {
     usePreferencesStore.getState().hydrateFromProfile(profile);
+    saveCachedSession({ user: get().user, profile });
     set({
       profile,
       status: deriveStatus(profile),
@@ -196,6 +229,8 @@ export const useAuthStore = create((set, get) => ({
       });
 
       await saveTokens(data.tokens);
+      usePreferencesStore.getState().hydrateFromProfile(data.profile);
+      await saveCachedSession({ user: data.user, profile: data.profile });
       set({
         user: data.user,
         profile: data.profile,
@@ -225,6 +260,8 @@ export const useAuthStore = create((set, get) => ({
         deviceInfo: getDeviceInfo(),
       });
       await saveTokens(data.tokens);
+      usePreferencesStore.getState().hydrateFromProfile(data.profile);
+      await saveCachedSession({ user: data.user, profile: data.profile });
       set({
         user: data.user,
         profile: data.profile,
@@ -240,6 +277,8 @@ export const useAuthStore = create((set, get) => ({
   completeOAuthTokens: async ({ accessToken, refreshToken }) => {
     await saveTokens({ accessToken, refreshToken });
     const data = await authApi.getMe();
+    usePreferencesStore.getState().hydrateFromProfile(data.profile);
+    await saveCachedSession({ user: data.user, profile: data.profile });
     set({
       user: data.user,
       profile: data.profile,
